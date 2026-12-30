@@ -1,0 +1,25 @@
+{
+  "name": "PARFUM POS (Node.js + PostgreSQL Dev)",
+  "dockerComposeFile": "docker-compose.yml",
+  "service": "app",
+  "workspaceFolder": "/workspaces/${localWorkspaceFolderBasename}",
+  "forwardPorts": [3000, 5432],
+  "portsAttributes": {
+    "3000": {
+      "label": "PARFUM POS Web",
+      "onAutoForward": "openPreview"
+    },
+    "5432": {
+      "label": "PostgreSQL Dev"
+    }
+  },
+  "postCreateCommand": "cd parfum-pos-node && npm install && npm run prisma:generate",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "Prisma.prisma",
+        "dbaeumer.vscode-eslint"
+      ]
+    }
+  }
+}

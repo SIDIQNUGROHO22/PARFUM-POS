@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.w3.org/1999/xhtml" layout:decorate="~{layouts/base}"
+    th:lang="${#locale.language}" lang="en">
+
+<head>
+    <title th:text="#{items.title}">Item Form</title>
+</head>
+
+<body>
+
+    <th:block layout:fragment="ribbon">
+        <div class="bc-ribbon">
+            <button type="submit" form="itemForm" class="bc-ribbon-btn bc-primary">
+                <i class="bi bi-check-lg"></i> <span th:text="#{common.save}">Save</span>
+            </button>
+            <div class="bc-ribbon-divider"></div>
+            <a href="/web/master/items" class="bc-ribbon-btn">
+                <i class="bi bi-x-lg"></i> <span th:text="#{common.cancel}">Cancel</span>
+            </a>
+        </div>
+    </th:block>
+
+    <th:block layout:fragment="content">
+        <div class="bc-card">
+            <form id="itemForm"
+                th:action="${id != null} ? @{/web/master/items/edit/{id}(id=${id})} : @{/web/master/items/create}"
+                th:object="${item}" method="post">
+
+                <div class="bc-card-header">
+                    <span><i class="bi bi-box-seam" style="color:var(--bc-primary);"></i>
+                        <span th:text="#{items.title}">Item</span></span>
+                    <span class="bc-badge bc-badge-secondary" th:text="${id != null} ? 'EDIT' : 'NEW'">NEW</span>
+                </div>
+
+                <div class="bc-card-body">
+                    <div style="display:grid;grid-template-columns:200px 1fr;gap:16px;">
+                        <div class="bc-form-group">
+                            <label class="bc-label required" th:text="#{items.field.code}">Code</label>
+                            <input type="text" th:field="*{code}" class="bc-input" required>
+                        </div>
+                        <div class="bc-form-group">
+                            <label class="bc-label required" th:text="#{items.field.name}">Name</label>
+                            <input type="text" th:field="*{name}" class="bc-input" required>
+                        </div>
+                    </div>
+
+                    <!-- ============ BARCODE dengan SCAN BUTTON ============ -->
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+                        <div class="bc-form-group">
+                            <label class="bc-label" th:text="#{items.field.barcode}">Barcode</label>
+                            <div style="display:flex;gap:8px;">
+                                <input type="text" th:field="*{barcode}" id="barcodeInput"
+                                    class="bc-input"
+                                    th:placeholder="#{items.field.barcode.placeholder}"
+                                    style="flex:1;">
+                                <button type="button" id="btnScanBarcode"
+                                        class="bc-btn bc-btn-primary"
+                                        style="flex-shrink:0;padding:6px 14px;"
+                                        th:title="#{scanner.open}">
+                                    <i class="bi bi-upc-scan" style="font-size:16px;"></i>
+                                    <span class="btn-label" th:text="#{scanner.scan}">Scan</span>
+                                </button>
+                            </div>
+                            <small style="font-size:11px;color:var(--bc-text-secondary);"
+                                th:text="#{items.field.barcode.hint}">
+                                Scan barcode atau ketik manual. Harus unik.
+                            </small>
+                        </div>
+
+                        <div class="bc-form-group">
+                            <label class="bc-label required" th:text="#{items.field.unit}">Unit</label>
+                            <select th:field="*{unitId}" class="bc-select" required>
+                                <option value="" th:text="#{common.select.item}">- Pilih Unit -</option>
+                                <option th:each="u : ${units}" th:value="${u.id}"
+                                        th:text="${u.code} + ' - ' + ${u.name}"></option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="bc-form-group">
+                        <label class="bc-label" th:text="#{items.field.description}">Description</label>
+                        <textarea th:field="*{description}" class="bc-textarea" rows="3"></textarea>
+                    </div>
+
+                    <div class="bc-form-group">
+                        <label class="bc-checkbox">
+                            <input type="checkbox" th:field="*{isActive}">
+                            <span th:text="#{common.active}">Active</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="bc-card-body" style="border-top:1px solid var(--bc-border);">
+                    <div class="bc-form-actions" style="margin:0;padding:0;border:none;">
+                        <button type="submit" class="bc-btn bc-btn-primary">
+                            <i class="bi bi-check-lg"></i> <span th:text="#{common.save}">Save</span>
+                        </button>
+                        <a href="/web/master/items" class="bc-btn bc-btn-default">
+                            <i class="bi bi-x-lg"></i> <span th:text="#{common.cancel}">Cancel</span>
+                        </a>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </th:block>
+    <th:block layout:fragment="scripts">
+        <!-- WAJIB: Modal dulu -->
+        <div th:replace="~{components/scanner-modal :: modal}"></div>
+
+        <!-- Baru script -->
+        <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            document.getElementById('btnScanBarcode')?.addEventListener('click', function () {
+                if (!window.BarcodeScanner) {
+                    alert('Scanner tidak siap. Refresh halaman.');
+                    return;
+                }
+                window.BarcodeScanner.open({
+                    title: 'Scan Barcode Item',
+                    onDetected: function (barcode) {
+                        document.getElementById('barcodeInput').value = barcode;
+                    }
+                });
+            });
+        });
+        </script>
+    </th:block>
+</body>
+
+</html>

@@ -1,0 +1,582 @@
+// ============================================================================
+// PARFUM POS - Prisma Schema (Pemetaan 25 Tabel Existing PostgreSQL SimplyPoS)
+// Catatan: Hanya memetakan skema yang sudah ada tanpa mengubah/menghapus tabel.
+// ============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// 1. stores
+model Store {
+  id          BigInt    @id @default(autoincrement())
+  code        String    @unique @db.VarChar(30)
+  name        String    @db.VarChar(100)
+  address     String?   @db.Text
+  phone       String?   @db.VarChar(30)
+  email       String?   @db.VarChar(190)
+  managerName String?   @map("manager_name") @db.VarChar(150)
+  isActive    Boolean   @default(true) @map("is_active")
+  createdAt   DateTime? @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt   DateTime? @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+
+  users            User[]
+  itemStorePrices  ItemStorePrice[]
+  vendors          Vendor[]
+  customers        Customer[]
+  purchaseOrders   PurchaseOrder[]
+  purchaseInvoices PurchaseInvoice[]
+  vendorPayments   VendorPayment[]
+  vendorLedgers    VendorLedger[]
+  itemLedgers      ItemLedger[]
+  generalLedgers   GeneralLedger[]
+  salesOrders      SalesOrder[]
+  customerPayments CustomerPayment[]
+  customerLedgers  CustomerLedger[]
+  itemJournals     ItemJournal[]
+
+  @@map("stores")
+}
+
+// 2. users
+model User {
+  id          BigInt    @id @default(autoincrement())
+  storeId     BigInt?   @map("store_id")
+  username    String    @unique @db.VarChar(50)
+  password    String    @db.VarChar(255)
+  fullName    String    @map("full_name") @db.VarChar(150)
+  email       String?   @db.VarChar(190)
+  phone       String?   @db.VarChar(30)
+  role        String    @db.VarChar(30)
+  status      String    @default("ACTIVE") @db.VarChar(20)
+  avatarPath  String?   @map("avatar_path") @db.VarChar(255)
+  lastLoginAt DateTime? @map("last_login_at") @db.Timestamp(6)
+  lastLoginIp String?   @map("last_login_ip") @db.VarChar(45)
+  updatedBy   String?   @map("updated_by") @db.VarChar(50)
+  createdAt   DateTime? @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt   DateTime? @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+
+  store Store? @relation(fields: [storeId], references: [id], onDelete: SetNull)
+
+  @@index([storeId], map: "idx_users_store_id")
+  @@index([username], map: "idx_users_username")
+  @@index([role], map: "idx_users_role")
+  @@map("users")
+}
+
+// 3. app_settings
+model AppSetting {
+  id           BigInt    @id @default(autoincrement())
+  settingKey   String    @unique @map("setting_key") @db.VarChar(100)
+  settingValue String?   @map("setting_value") @db.Text
+  settingType  String    @default("STRING") @map("setting_type") @db.VarChar(30)
+  settingGroup String    @default("GENERAL") @map("setting_group") @db.VarChar(50)
+  label        String    @db.VarChar(150)
+  description  String?   @db.Text
+  sortOrder    Int       @default(0) @map("sort_order")
+  isPublic     Boolean   @default(false) @map("is_public")
+  updatedBy    String?   @map("updated_by") @db.VarChar(50)
+  createdAt    DateTime? @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt    DateTime? @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+
+  @@index([settingKey], map: "idx_settings_key")
+  @@index([settingGroup], map: "idx_settings_group")
+  @@map("app_settings")
+}
+
+// 4. chart_of_accounts
+model ChartOfAccount {
+  id          BigInt    @id @default(autoincrement())
+  accountCode String    @unique @map("account_code") @db.VarChar(30)
+  accountName String    @map("account_name") @db.VarChar(100)
+  accountType String    @map("account_type") @db.VarChar(30)
+  parentId    BigInt?   @map("parent_id")
+  isActive    Boolean   @default(true) @map("is_active")
+  createdAt   DateTime? @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt   DateTime? @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+
+  parent         ChartOfAccount?  @relation("CoaHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children       ChartOfAccount[] @relation("CoaHierarchy")
+  generalLedgers GeneralLedger[]
+
+  @@index([accountCode], map: "idx_coa_code")
+  @@index([accountType], map: "idx_coa_type")
+  @@map("chart_of_accounts")
+}
+
+// 5. units
+model Unit {
+  id          BigInt    @id @default(autoincrement())
+  code        String    @unique @db.VarChar(20)
+  name        String    @db.VarChar(100)
+  category    String    @default("VOLUME") @db.VarChar(30)
+  isBase      Boolean   @default(false) @map("is_base")
+  isActive    Boolean   @default(true) @map("is_active")
+  description String?   @db.Text
+  sortOrder   Int       @default(0) @map("sort_order")
+  createdAt   DateTime? @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt   DateTime? @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+
+  items           Item[]
+  conversionsFrom UnitConversion[] @relation("FromUnit")
+  conversionsTo   UnitConversion[] @relation("ToUnit")
+
+  @@index([category], map: "idx_units_category")
+  @@index([isActive], map: "idx_units_active")
+  @@map("units")
+}
+
+// 6. unit_conversions
+model UnitConversion {
+  id         BigInt    @id @default(autoincrement())
+  fromUnitId BigInt    @map("from_unit_id")
+  toUnitId   BigInt    @map("to_unit_id")
+  factor     Decimal   @db.Decimal(20, 8)
+  isActive   Boolean   @default(true) @map("is_active")
+  notes      String?   @db.Text
+  createdAt  DateTime? @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt  DateTime? @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+
+  fromUnit Unit @relation("FromUnit", fields: [fromUnitId], references: [id], onDelete: Cascade)
+  toUnit   Unit @relation("ToUnit", fields: [toUnitId], references: [id], onDelete: Cascade)
+
+  @@unique([fromUnitId, toUnitId], map: "uq_conv_from_to")
+  @@index([fromUnitId], map: "idx_conv_from")
+  @@index([toUnitId], map: "idx_conv_to")
+  @@map("unit_conversions")
+}
+
+// 7. items
+model Item {
+  id          BigInt    @id @default(autoincrement())
+  code        String    @unique @db.VarChar(30)
+  name        String    @db.VarChar(150)
+  unit        String    @default("ML") @db.VarChar(10)
+  unitId      BigInt?   @map("unit_id")
+  barcode     String?   @db.VarChar(100)
+  description String?   @db.Text
+  isActive    Boolean   @default(true) @map("is_active")
+  createdAt   DateTime? @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt   DateTime? @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+
+  unitRef              Unit?                 @relation(fields: [unitId], references: [id])
+  itemStorePrices      ItemStorePrice[]
+  purchaseOrderItems   PurchaseOrderItem[]
+  purchaseInvoiceItems PurchaseInvoiceItem[]
+  itemLedgers          ItemLedger[]
+  salesOrderItems      SalesOrderItem[]
+  itemJournalItems     ItemJournalItem[]
+
+  @@index([code], map: "idx_items_code")
+  @@index([name], map: "idx_items_name")
+  @@index([unitId], map: "idx_items_unit")
+  @@map("items")
+}
+
+// 8. item_store_prices
+model ItemStorePrice {
+  id         BigInt    @id @default(autoincrement())
+  itemId     BigInt    @map("item_id")
+  storeId    BigInt    @map("store_id")
+  buyPrice   Decimal   @default(0) @map("buy_price") @db.Decimal(15, 2)
+  sellPrice  Decimal   @default(0) @map("sell_price") @db.Decimal(15, 2)
+  stockQtyMl Decimal   @default(0) @map("stock_qty_ml") @db.Decimal(15, 3)
+  minStockMl Decimal?  @default(0) @map("min_stock_ml") @db.Decimal(15, 3)
+  createdAt  DateTime? @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt  DateTime? @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+
+  item  Item  @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  store Store @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@unique([itemId, storeId], map: "uq_item_store")
+  @@index([itemId], map: "idx_isp_item")
+  @@index([storeId], map: "idx_isp_store")
+  @@map("item_store_prices")
+}
+
+// 9. vendors
+model Vendor {
+  id        BigInt    @id @default(autoincrement())
+  storeId   BigInt    @map("store_id")
+  code      String    @db.VarChar(30)
+  name      String    @db.VarChar(150)
+  phone     String?   @db.VarChar(30)
+  email     String?   @db.VarChar(190)
+  address   String?   @db.Text
+  isActive  Boolean   @default(true) @map("is_active")
+  createdAt DateTime? @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt DateTime? @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+
+  store            Store             @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  purchaseOrders   PurchaseOrder[]
+  purchaseInvoices PurchaseInvoice[]
+  vendorPayments   VendorPayment[]
+  vendorLedgers    VendorLedger[]
+
+  @@unique([storeId, code], map: "uq_vendor_store_code")
+  @@index([storeId], map: "idx_vendors_store")
+  @@map("vendors")
+}
+
+// 10. customers
+model Customer {
+  id        BigInt    @id @default(autoincrement())
+  storeId   BigInt    @map("store_id")
+  code      String    @db.VarChar(30)
+  name      String    @db.VarChar(150)
+  phone     String?   @db.VarChar(30)
+  email     String?   @db.VarChar(190)
+  address   String?   @db.Text
+  isActive  Boolean   @default(true) @map("is_active")
+  createdAt DateTime? @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt DateTime? @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+
+  store            Store             @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  salesOrders      SalesOrder[]
+  customerPayments CustomerPayment[]
+  customerLedgers  CustomerLedger[]
+
+  @@unique([storeId, code], map: "uq_customer_store_code")
+  @@index([storeId], map: "idx_customers_store")
+  @@map("customers")
+}
+
+// 11. purchase_orders
+model PurchaseOrder {
+  id           BigInt    @id @default(autoincrement())
+  storeId      BigInt    @map("store_id")
+  vendorId     BigInt    @map("vendor_id")
+  poNumber     String    @unique @map("po_number") @db.VarChar(50)
+  orderDate    DateTime  @map("order_date") @db.Date
+  expectedDate DateTime? @map("expected_date") @db.Date
+  status       String    @default("DRAFT") @db.VarChar(30)
+  notes        String?   @db.Text
+  totalAmount  Decimal   @default(0) @map("total_amount") @db.Decimal(15, 2)
+  createdAt    DateTime? @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt    DateTime? @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+
+  store            Store               @relation(fields: [storeId], references: [id])
+  vendor           Vendor              @relation(fields: [vendorId], references: [id])
+  items            PurchaseOrderItem[]
+  purchaseInvoices PurchaseInvoice[]
+
+  @@index([storeId], map: "idx_po_store")
+  @@index([vendorId], map: "idx_po_vendor")
+  @@index([status], map: "idx_po_status")
+  @@map("purchase_orders")
+}
+
+// 12. purchase_order_items
+model PurchaseOrderItem {
+  id              BigInt  @id @default(autoincrement())
+  purchaseOrderId BigInt  @map("purchase_order_id")
+  itemId          BigInt  @map("item_id")
+  qtyMl           Decimal @map("qty_ml") @db.Decimal(15, 3)
+  unitCost        Decimal @map("unit_cost") @db.Decimal(15, 2)
+  totalCost       Decimal @map("total_cost") @db.Decimal(15, 2)
+
+  purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  item          Item          @relation(fields: [itemId], references: [id])
+
+  @@index([purchaseOrderId], map: "idx_poi_po")
+  @@map("purchase_order_items")
+}
+
+// 13. purchase_invoices
+model PurchaseInvoice {
+  id              BigInt    @id @default(autoincrement())
+  storeId         BigInt    @map("store_id")
+  vendorId        BigInt    @map("vendor_id")
+  purchaseOrderId BigInt?   @map("purchase_order_id")
+  invoiceNo       String    @map("invoice_no") @db.VarChar(50)
+  vendorInvoiceNo String?   @map("vendor_invoice_no") @db.VarChar(50)
+  invoiceDate     DateTime  @map("invoice_date") @db.Date
+  dueDate         DateTime? @map("due_date") @db.Date
+  status          String    @default("DRAFT") @db.VarChar(30)
+  notes           String?   @db.Text
+  subtotal        Decimal   @default(0) @db.Decimal(15, 2)
+  taxAmount       Decimal   @default(0) @map("tax_amount") @db.Decimal(15, 2)
+  totalAmount     Decimal   @default(0) @map("total_amount") @db.Decimal(15, 2)
+  paidAmount      Decimal   @default(0) @map("paid_amount") @db.Decimal(15, 2)
+  postedAt        DateTime? @map("posted_at") @db.Timestamp(6)
+  createdAt       DateTime? @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt       DateTime? @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+
+  store          Store                 @relation(fields: [storeId], references: [id])
+  vendor         Vendor                @relation(fields: [vendorId], references: [id])
+  purchaseOrder  PurchaseOrder?        @relation(fields: [purchaseOrderId], references: [id])
+  items          PurchaseInvoiceItem[]
+  vendorPayments VendorPayment[]
+
+  @@unique([storeId, invoiceNo], map: "uq_pi_store_no")
+  @@index([storeId], map: "idx_pi_store")
+  @@index([vendorId], map: "idx_pi_vendor")
+  @@index([status], map: "idx_pi_status")
+  @@map("purchase_invoices")
+}
+
+// 14. purchase_invoice_items
+model PurchaseInvoiceItem {
+  id                BigInt  @id @default(autoincrement())
+  purchaseInvoiceId BigInt  @map("purchase_invoice_id")
+  itemId            BigInt  @map("item_id")
+  qtyMl             Decimal @map("qty_ml") @db.Decimal(15, 3)
+  unitCost          Decimal @map("unit_cost") @db.Decimal(15, 2)
+  totalCost         Decimal @map("total_cost") @db.Decimal(15, 2)
+
+  purchaseInvoice PurchaseInvoice @relation(fields: [purchaseInvoiceId], references: [id], onDelete: Cascade)
+  item            Item            @relation(fields: [itemId], references: [id])
+
+  @@index([purchaseInvoiceId], map: "idx_pii_pi")
+  @@map("purchase_invoice_items")
+}
+
+// 15. vendor_payments
+model VendorPayment {
+  id                BigInt    @id @default(autoincrement())
+  storeId           BigInt    @map("store_id")
+  vendorId          BigInt    @map("vendor_id")
+  purchaseInvoiceId BigInt?   @map("purchase_invoice_id")
+  paymentNo         String    @map("payment_no") @db.VarChar(50)
+  paymentDate       DateTime  @map("payment_date") @db.Date
+  amount            Decimal   @db.Decimal(15, 2)
+  paymentMethod     String    @default("CASH") @map("payment_method") @db.VarChar(30)
+  bankAccount       String?   @map("bank_account") @db.VarChar(100)
+  notes             String?   @db.Text
+  status            String    @default("POSTED") @db.VarChar(30)
+  createdAt         DateTime? @default(now()) @map("created_at") @db.Timestamp(6)
+
+  store           Store            @relation(fields: [storeId], references: [id])
+  vendor          Vendor           @relation(fields: [vendorId], references: [id])
+  purchaseInvoice PurchaseInvoice? @relation(fields: [purchaseInvoiceId], references: [id])
+
+  @@unique([storeId, paymentNo], map: "uq_vp_store_no")
+  @@index([storeId], map: "idx_vp_store")
+  @@index([vendorId], map: "idx_vp_vendor")
+  @@map("vendor_payments")
+}
+
+// 16. vendor_ledgers
+model VendorLedger {
+  id              BigInt    @id @default(autoincrement())
+  storeId         BigInt    @map("store_id")
+  vendorId        BigInt    @map("vendor_id")
+  documentType    String    @map("document_type") @db.VarChar(30)
+  documentNo      String    @map("document_no") @db.VarChar(50)
+  documentId      BigInt?   @map("document_id")
+  transactionDate DateTime  @map("transaction_date") @db.Date
+  amount          Decimal   @db.Decimal(15, 2)
+  balance         Decimal   @default(0) @db.Decimal(15, 2)
+  description     String?   @db.Text
+  createdAt       DateTime? @default(now()) @map("created_at") @db.Timestamp(6)
+
+  store  Store  @relation(fields: [storeId], references: [id])
+  vendor Vendor @relation(fields: [vendorId], references: [id])
+
+  @@index([storeId], map: "idx_vl_store")
+  @@index([vendorId], map: "idx_vl_vendor")
+  @@index([transactionDate], map: "idx_vl_date")
+  @@map("vendor_ledgers")
+}
+
+// 17. item_ledgers
+model ItemLedger {
+  id              BigInt    @id @default(autoincrement())
+  storeId         BigInt    @map("store_id")
+  itemId          BigInt    @map("item_id")
+  documentType    String    @map("document_type") @db.VarChar(30)
+  documentNo      String    @map("document_no") @db.VarChar(50)
+  documentId      BigInt?   @map("document_id")
+  transactionDate DateTime  @map("transaction_date") @db.Date
+  qtyMl           Decimal   @map("qty_ml") @db.Decimal(15, 3)
+  unitCost        Decimal   @map("unit_cost") @db.Decimal(15, 2)
+  totalCost       Decimal   @map("total_cost") @db.Decimal(15, 2)
+  balanceQtyMl    Decimal   @default(0) @map("balance_qty_ml") @db.Decimal(15, 3)
+  description     String?   @db.Text
+  createdAt       DateTime? @default(now()) @map("created_at") @db.Timestamp(6)
+
+  store Store @relation(fields: [storeId], references: [id])
+  item  Item  @relation(fields: [itemId], references: [id])
+
+  @@index([storeId], map: "idx_il_store")
+  @@index([itemId], map: "idx_il_item")
+  @@index([transactionDate], map: "idx_il_date")
+  @@map("item_ledgers")
+}
+
+// 18. general_ledgers
+model GeneralLedger {
+  id              BigInt    @id @default(autoincrement())
+  storeId         BigInt    @map("store_id")
+  coaId           BigInt    @map("coa_id")
+  documentType    String    @map("document_type") @db.VarChar(30)
+  documentNo      String    @map("document_no") @db.VarChar(50)
+  documentId      BigInt?   @map("document_id")
+  transactionDate DateTime  @map("transaction_date") @db.Date
+  debit           Decimal   @default(0) @db.Decimal(15, 2)
+  credit          Decimal   @default(0) @db.Decimal(15, 2)
+  description     String?   @db.Text
+  createdAt       DateTime? @default(now()) @map("created_at") @db.Timestamp(6)
+
+  store Store          @relation(fields: [storeId], references: [id])
+  coa   ChartOfAccount @relation(fields: [coaId], references: [id])
+
+  @@index([storeId], map: "idx_gl_store")
+  @@index([coaId], map: "idx_gl_coa")
+  @@index([transactionDate], map: "idx_gl_date")
+  @@index([documentType, documentNo], map: "idx_gl_doc")
+  @@map("general_ledgers")
+}
+
+// 19. sequences
+model Sequence {
+  name         String    @id @db.VarChar(50)
+  prefix       String    @db.VarChar(20)
+  currentValue BigInt    @default(0) @map("current_value")
+  updatedAt    DateTime? @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+
+  @@map("sequences")
+}
+
+// 20. sales_orders
+model SalesOrder {
+  id             BigInt    @id @default(autoincrement())
+  storeId        BigInt    @map("store_id")
+  customerId     BigInt?   @map("customer_id")
+  orderNo        String    @unique @map("order_no") @db.VarChar(50)
+  orderDate      DateTime  @default(now()) @map("order_date") @db.Timestamp(6)
+  paymentMethod  String    @default("CASH") @map("payment_method") @db.VarChar(30)
+  status         String    @default("COMPLETED") @db.VarChar(30)
+  subtotal       Decimal   @default(0) @db.Decimal(15, 2)
+  discountAmount Decimal   @default(0) @map("discount_amount") @db.Decimal(15, 2)
+  taxAmount      Decimal   @default(0) @map("tax_amount") @db.Decimal(15, 2)
+  totalAmount    Decimal   @default(0) @map("total_amount") @db.Decimal(15, 2)
+  paidAmount     Decimal   @default(0) @map("paid_amount") @db.Decimal(15, 2)
+  changeAmount   Decimal   @default(0) @map("change_amount") @db.Decimal(15, 2)
+  notes          String?   @db.Text
+  createdBy      String?   @map("created_by") @db.VarChar(50)
+  createdAt      DateTime? @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt      DateTime? @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+
+  store            Store             @relation(fields: [storeId], references: [id])
+  customer         Customer?         @relation(fields: [customerId], references: [id])
+  items            SalesOrderItem[]
+  customerPayments CustomerPayment[]
+
+  @@index([storeId], map: "idx_so_store")
+  @@index([customerId], map: "idx_so_customer")
+  @@index([orderDate], map: "idx_so_date")
+  @@map("sales_orders")
+}
+
+// 21. sales_order_items
+model SalesOrderItem {
+  id              BigInt   @id @default(autoincrement())
+  salesOrderId    BigInt   @map("sales_order_id")
+  itemId          BigInt   @map("item_id")
+  qtyMl           Decimal  @map("qty_ml") @db.Decimal(15, 3)
+  unitPrice       Decimal  @map("unit_price") @db.Decimal(15, 2)
+  discountPercent Decimal? @default(0) @map("discount_percent") @db.Decimal(5, 2)
+  totalPrice      Decimal  @map("total_price") @db.Decimal(15, 2)
+  unitCost        Decimal  @default(0) @map("unit_cost") @db.Decimal(15, 2)
+  totalCost       Decimal  @default(0) @map("total_cost") @db.Decimal(15, 2)
+
+  salesOrder SalesOrder @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
+  item       Item       @relation(fields: [itemId], references: [id])
+
+  @@index([salesOrderId], map: "idx_soi_order")
+  @@map("sales_order_items")
+}
+
+// 22. customer_payments
+model CustomerPayment {
+  id            BigInt    @id @default(autoincrement())
+  storeId       BigInt    @map("store_id")
+  customerId    BigInt    @map("customer_id")
+  salesOrderId  BigInt?   @map("sales_order_id")
+  paymentNo     String    @map("payment_no") @db.VarChar(50)
+  paymentDate   DateTime  @map("payment_date") @db.Date
+  amount        Decimal   @db.Decimal(15, 2)
+  paymentMethod String    @default("CASH") @map("payment_method") @db.VarChar(30)
+  bankAccount   String?   @map("bank_account") @db.VarChar(100)
+  notes         String?   @db.Text
+  status        String    @default("POSTED") @db.VarChar(30)
+  createdAt     DateTime? @default(now()) @map("created_at") @db.Timestamp(6)
+
+  store      Store       @relation(fields: [storeId], references: [id])
+  customer   Customer    @relation(fields: [customerId], references: [id])
+  salesOrder SalesOrder? @relation(fields: [salesOrderId], references: [id])
+
+  @@unique([storeId, paymentNo], map: "uq_cp_store_no")
+  @@index([storeId], map: "idx_cp_store")
+  @@index([customerId], map: "idx_cp_customer")
+  @@map("customer_payments")
+}
+
+// 23. customer_ledgers
+model CustomerLedger {
+  id              BigInt    @id @default(autoincrement())
+  storeId         BigInt    @map("store_id")
+  customerId      BigInt    @map("customer_id")
+  documentType    String    @map("document_type") @db.VarChar(30)
+  documentNo      String    @map("document_no") @db.VarChar(50)
+  documentId      BigInt?   @map("document_id")
+  transactionDate DateTime  @map("transaction_date") @db.Date
+  amount          Decimal   @db.Decimal(15, 2)
+  balance         Decimal   @default(0) @db.Decimal(15, 2)
+  description     String?   @db.Text
+  createdAt       DateTime? @default(now()) @map("created_at") @db.Timestamp(6)
+
+  store    Store    @relation(fields: [storeId], references: [id])
+  customer Customer @relation(fields: [customerId], references: [id])
+
+  @@index([storeId], map: "idx_cl_store")
+  @@index([customerId], map: "idx_cl_customer")
+  @@map("customer_ledgers")
+}
+
+// 24. item_journals
+model ItemJournal {
+  id          BigInt    @id @default(autoincrement())
+  storeId     BigInt    @map("store_id")
+  documentNo  String    @map("document_no") @db.VarChar(50)
+  journalDate DateTime  @map("journal_date") @db.Date
+  status      String    @default("DRAFT") @db.VarChar(20)
+  reason      String    @default("OPNAME") @db.VarChar(50)
+  notes       String?   @db.Text
+  postedAt    DateTime? @map("posted_at") @db.Timestamp(6)
+  createdBy   String?   @map("created_by") @db.VarChar(50)
+  createdAt   DateTime? @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt   DateTime? @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+
+  store Store             @relation(fields: [storeId], references: [id])
+  items ItemJournalItem[]
+
+  @@unique([storeId, documentNo], map: "uq_ij_store_no")
+  @@index([storeId], map: "idx_ij_store")
+  @@index([status], map: "idx_ij_status")
+  @@index([journalDate], map: "idx_ij_date")
+  @@map("item_journals")
+}
+
+// 25. item_journal_items
+model ItemJournalItem {
+  id              BigInt  @id @default(autoincrement())
+  itemJournalId   BigInt  @map("item_journal_id")
+  itemId          BigInt  @map("item_id")
+  qtyMlAdjustment Decimal @map("qty_ml_adjustment") @db.Decimal(15, 3)
+  unitCost        Decimal @default(0) @map("unit_cost") @db.Decimal(15, 2)
+  totalCost       Decimal @default(0) @map("total_cost") @db.Decimal(15, 2)
+  notes           String? @db.Text
+
+  itemJournal ItemJournal @relation(fields: [itemJournalId], references: [id], onDelete: Cascade)
+  item        Item        @relation(fields: [itemId], references: [id])
+
+  @@index([itemJournalId], map: "idx_iji_journal")
+  @@map("item_journal_items")
+}

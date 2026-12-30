@@ -1,0 +1,23 @@
+services:
+  app:
+    image: mcr.microsoft.com/devcontainers/javascript-node:1-20-bullseye
+    volumes:
+      - ../:/workspaces/SimplyPoS-main:cached
+    command: sleep infinity
+    depends_on:
+      - db
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DEV_DB_USER:-parfum_dev}
+      POSTGRES_PASSWORD: ${DEV_DB_PASSWORD:-parfum_dev_only}
+      POSTGRES_DB: ${DEV_DB_NAME:-parfum_pos_dev}
+    volumes:
+      - parfum_pg_dev_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+
+volumes:
+  parfum_pg_dev_data:

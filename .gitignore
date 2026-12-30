@@ -1,0 +1,18 @@
+# Secrets & Environment
+.env
+*.env.local
+
+# Node.js
+node_modules/
+parfum-pos-node/node_modules/
+parfum-pos-node/public/uploads/*
+!parfum-pos-node/public/uploads/.gitkeep
+
+# Java / Maven
+SimplyPoS-main/target/
+SimplyPoS-main/uploads/
+*.log
+
+# OS / IDE
+.DS_Store
+Thumbs.db
