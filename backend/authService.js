@@ -39,14 +39,28 @@ export async function getCurrentSessionProfile() {
   const { data: sessionData, error: sessionErr } = await supabase.auth.getSession();
   if (sessionErr || !sessionData?.session?.user) return null;
 
+  const client = requireClient();
   const user = sessionData.session.user;
-  const { data: profile, error: profErr } = await supabase
-    .from("profiles")
+  let { data: profile, error: profErr } = await client
+    .from("pos_profiles")
     .select("*, store:stores(id, code, name, address, phone)")
     .eq("id", user.id)
-    .single();
+    .maybeSingle();
 
   if (profErr) throw profErr;
+
+  if (!profile) {
+    const { error: ensureErr } = await client.rpc("ensure_pos_profile");
+    if (ensureErr) throw ensureErr;
+    const retry = await client
+      .from("pos_profiles")
+      .select("*, store:stores(id, code, name, address, phone)")
+      .eq("id", user.id)
+      .single();
+    if (retry.error) throw retry.error;
+    profile = retry.data;
+  }
+
   if (profile.status !== "ACTIVE") {
     await supabase.auth.signOut();
     throw new Error("Akun Anda berstatus nonaktif. Hubungi Owner/Admin.");
@@ -57,7 +71,7 @@ export async function getCurrentSessionProfile() {
 export async function listProfiles() {
   const client = requireClient();
   const { data, error } = await client
-    .from("profiles")
+    .from("pos_profiles")
     .select("*, store:stores(id, code, name)")
     .order("created_at", { ascending: true });
   if (error) throw error;
@@ -67,7 +81,7 @@ export async function listProfiles() {
 export async function updateProfileAccess(profileId, { role, store_id, status }) {
   const client = requireClient();
   const { data, error } = await client
-    .from("profiles")
+    .from("pos_profiles")
     .update({
       role,
       store_id: store_id ? Number(store_id) : null,

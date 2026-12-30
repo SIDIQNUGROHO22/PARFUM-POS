@@ -5,9 +5,17 @@ function client() {
   return supabase;
 }
 
+function localDateStr(d) {
+  const dt = new Date(d);
+  const y = dt.getFullYear();
+  const m = String(dt.getMonth() + 1).padStart(2, "0");
+  const day = String(dt.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
 export async function getDashboardAndReports({ storeId = null, fromDate = null, toDate = null } = {}) {
   const now = new Date();
-  const todayStr = now.toISOString().slice(0, 10);
+  const todayStr = localDateStr(now);
   const monthPrefix = todayStr.slice(0, 7);
 
   let itemsQ = client().from("items").select("*").eq("is_active", true);
@@ -50,7 +58,7 @@ export async function getDashboardAndReports({ storeId = null, fromDate = null, 
   const productMap = {};
 
   for (const so of completedSales) {
-    const dStr = String(so.order_date).slice(0, 10);
+    const dStr = localDateStr(so.order_date);
     const mStr = dStr.slice(0, 7);
     const orderTotal = Number(so.total_amount || 0);
     const orderCost = (so.items || []).reduce((acc, it) => acc + Number(it.total_cost || 0), 0);
@@ -114,7 +122,7 @@ export async function getDashboardAndReports({ storeId = null, fromDate = null, 
   });
 
   const filteredSales = completedSales.filter((s) => {
-    const dStr = String(s.order_date).slice(0, 10);
+    const dStr = localDateStr(s.order_date);
     return (!fromDate || dStr >= fromDate) && (!toDate || dStr <= toDate);
   });
 

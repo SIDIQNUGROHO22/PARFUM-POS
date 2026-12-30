@@ -17,8 +17,8 @@ CREATE TABLE IF NOT EXISTS public.stores (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- 2. PROFILES (TERHUBUNG KE auth.users SUPABASE)
-CREATE TABLE IF NOT EXISTS public.profiles (
+-- 2. POS_PROFILES (TERHUBUNG KE auth.users SUPABASE — aman meski digabung dgn project Supabase lain)
+CREATE TABLE IF NOT EXISTS public.pos_profiles (
     id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
     email VARCHAR(190) NOT NULL,
     username VARCHAR(50) NOT NULL UNIQUE,
@@ -163,17 +163,17 @@ ON CONFLICT (code) DO NOTHING;
 -- ============================================================================
 CREATE OR REPLACE FUNCTION public.current_user_role()
 RETURNS TEXT LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
-  SELECT role FROM public.profiles WHERE id = auth.uid() AND status = 'ACTIVE';
+  SELECT role FROM public.pos_profiles WHERE id = auth.uid() AND status = 'ACTIVE';
 $$;
 
 CREATE OR REPLACE FUNCTION public.current_user_store_id()
 RETURNS BIGINT LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
-  SELECT store_id FROM public.profiles WHERE id = auth.uid() AND status = 'ACTIVE';
+  SELECT store_id FROM public.pos_profiles WHERE id = auth.uid() AND status = 'ACTIVE';
 $$;
 
 CREATE OR REPLACE FUNCTION public.is_privileged_user()
 RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
-  SELECT COALESCE((SELECT role IN ('SUPER_ADMIN', 'OWNER') FROM public.profiles WHERE id = auth.uid() AND status = 'ACTIVE'), FALSE);
+  SELECT COALESCE((SELECT role IN ('SUPER_ADMIN', 'OWNER') FROM public.pos_profiles WHERE id = auth.uid() AND status = 'ACTIVE'), FALSE);
 $$;
 
 CREATE OR REPLACE FUNCTION public.can_access_store(target_store_id BIGINT)
@@ -181,24 +181,72 @@ RETURNS BOOLEAN LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS
   SELECT public.is_privileged_user() OR (public.current_user_store_id() IS NOT NULL AND public.current_user_store_id() = target_store_id);
 $$;
 
+-- Helper untuk memastikan user yang login punya baris di pos_profiles (termasuk akun yang dibuat sebelum SQL dijalankan)
+CREATE OR REPLACE FUNCTION public.ensure_pos_profile()
+RETURNS public.pos_profiles
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_email TEXT;
+  v_meta JSONB;
+  v_is_first BOOLEAN;
+  v_default_store BIGINT;
+  v_username TEXT;
+  v_profile public.pos_profiles%ROWTYPE;
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Not authenticated';
+  END IF;
+
+  SELECT * INTO v_profile FROM public.pos_profiles WHERE id = v_uid;
+  IF FOUND THEN
+    RETURN v_profile;
+  END IF;
+
+  SELECT email, raw_user_meta_data INTO v_email, v_meta FROM auth.users WHERE id = v_uid;
+  SELECT NOT EXISTS (SELECT 1 FROM public.pos_profiles) INTO v_is_first;
+  SELECT id INTO v_default_store FROM public.stores ORDER BY id ASC LIMIT 1;
+  v_username := COALESCE(NULLIF(TRIM(v_meta->>'username'), ''), split_part(COALESCE(v_email, 'user'), '@', 1));
+
+  INSERT INTO public.pos_profiles (id, email, username, full_name, role, store_id, status)
+  VALUES (
+    v_uid,
+    COALESCE(v_email, ''),
+    v_username || '_' || substr(v_uid::text, 1, 4),
+    COALESCE(NULLIF(TRIM(v_meta->>'full_name'), ''), v_username),
+    CASE WHEN v_is_first THEN 'SUPER_ADMIN' ELSE 'KASIR' END,
+    CASE WHEN v_is_first THEN NULL ELSE v_default_store END,
+    'ACTIVE'
+  )
+  ON CONFLICT (id) DO NOTHING;
+
+  SELECT * INTO v_profile FROM public.pos_profiles WHERE id = v_uid;
+  RETURN v_profile;
+END;
+$$;
+GRANT EXECUTE ON FUNCTION public.ensure_pos_profile() TO authenticated;
+
 -- Trigger otomatis membuat profil saat user daftar via Supabase Auth.
 -- User pertama otomatis menjadi SUPER_ADMIN agar pemilik pertama langsung punya akses penuh;
 -- pendaftar berikutnya otomatis menjadi KASIR terikat cabang pertama sampai diubah oleh Admin/Owner.
-CREATE OR REPLACE FUNCTION public.handle_new_user()
+CREATE OR REPLACE FUNCTION public.handle_new_pos_user()
 RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE
   v_is_first BOOLEAN;
   v_default_store BIGINT;
   v_username TEXT;
 BEGIN
-  SELECT NOT EXISTS (SELECT 1 FROM public.profiles) INTO v_is_first;
+  SELECT NOT EXISTS (SELECT 1 FROM public.pos_profiles) INTO v_is_first;
   SELECT id INTO v_default_store FROM public.stores ORDER BY id ASC LIMIT 1;
-  v_username := COALESCE(NULLIF(TRIM(NEW.raw_user_meta_data->>'username'), ''), split_part(NEW.email, '@', 1));
+  v_username := COALESCE(NULLIF(TRIM(NEW.raw_user_meta_data->>'username'), ''), split_part(COALESCE(NEW.email, 'user'), '@', 1));
 
-  INSERT INTO public.profiles (id, email, username, full_name, role, store_id, status)
+  INSERT INTO public.pos_profiles (id, email, username, full_name, role, store_id, status)
   VALUES (
     NEW.id,
-    NEW.email,
+    COALESCE(NEW.email, ''),
     v_username || '_' || substr(NEW.id::text, 1, 4),
     COALESCE(NULLIF(TRIM(NEW.raw_user_meta_data->>'full_name'), ''), v_username),
     CASE WHEN v_is_first THEN 'SUPER_ADMIN' ELSE 'KASIR' END,
@@ -210,10 +258,10 @@ BEGIN
 END;
 $$;
 
-DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
-CREATE TRIGGER on_auth_user_created
+DROP TRIGGER IF EXISTS on_auth_user_created_pos ON auth.users;
+CREATE TRIGGER on_auth_user_created_pos
   AFTER INSERT ON auth.users
-  FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
+  FOR EACH ROW EXECUTE FUNCTION public.handle_new_pos_user();
 
 -- ============================================================================
 -- ATOMIC POS SALE RPC (TRANSAKSI + CEK STOK NEGATIF + HPP + LEDGER)
@@ -233,7 +281,7 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 DECLARE
-  v_profile public.profiles%ROWTYPE;
+  v_profile public.pos_profiles%ROWTYPE;
   v_order_no TEXT;
   v_order_id BIGINT;
   v_subtotal NUMERIC(15,2) := 0;
@@ -247,7 +295,7 @@ DECLARE
   v_line_total NUMERIC(15,2);
   v_new_stock NUMERIC(15,3);
 BEGIN
-  SELECT * INTO v_profile FROM public.profiles WHERE id = auth.uid() AND status = 'ACTIVE';
+  SELECT * INTO v_profile FROM public.pos_profiles WHERE id = auth.uid() AND status = 'ACTIVE';
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Unauthorized: profil pengguna tidak aktif';
   END IF;
@@ -516,7 +564,7 @@ $$;
 -- ROW LEVEL SECURITY (RLS) UNTUK ISOLASI CABANG & RBAC
 -- ============================================================================
 ALTER TABLE public.stores ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.pos_profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.vendors ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.customers ENABLE ROW LEVEL SECURITY;
@@ -532,11 +580,11 @@ DROP POLICY IF EXISTS stores_manage ON public.stores;
 CREATE POLICY stores_manage ON public.stores FOR ALL TO authenticated
   USING (public.is_privileged_user()) WITH CHECK (public.is_privileged_user());
 
-DROP POLICY IF EXISTS profiles_select ON public.profiles;
-CREATE POLICY profiles_select ON public.profiles FOR SELECT TO authenticated
+DROP POLICY IF EXISTS pos_profiles_select ON public.pos_profiles;
+CREATE POLICY pos_profiles_select ON public.pos_profiles FOR SELECT TO authenticated
   USING (id = auth.uid() OR public.is_privileged_user() OR (public.current_user_role() = 'ADMIN' AND store_id = public.current_user_store_id()));
-DROP POLICY IF EXISTS profiles_update ON public.profiles;
-CREATE POLICY profiles_update ON public.profiles FOR UPDATE TO authenticated
+DROP POLICY IF EXISTS pos_profiles_update ON public.pos_profiles;
+CREATE POLICY pos_profiles_update ON public.pos_profiles FOR UPDATE TO authenticated
   USING (public.is_privileged_user()) WITH CHECK (public.is_privileged_user());
 
 DROP POLICY IF EXISTS items_select ON public.items;
