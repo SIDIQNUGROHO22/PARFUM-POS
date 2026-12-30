@@ -17,16 +17,20 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      background: linear-gradient(135deg, #141414 0%, #23201a 55%, #141414 100%);
+      background:
+        radial-gradient(circle at 20% 20%, rgba(197, 160, 89, 0.22) 0%, transparent 45%),
+        radial-gradient(circle at 80% 85%, rgba(197, 160, 89, 0.14) 0%, transparent 45%),
+        linear-gradient(145deg, #0d0d0f 0%, #1a1814 50%, #0d0d0f 100%);
       padding: 24px;
     }
     .login-card {
       width: 100%;
-      max-width: 420px;
-      background: #ffffff;
-      border-radius: 14px;
-      border: 1px solid #eae6df;
-      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.35);
+      max-width: 430px;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(20px);
+      border-radius: 22px;
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 32px 64px -16px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(197, 160, 89, 0.24);
       padding: 36px 32px;
     }
     .brand-mark {
