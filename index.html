@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PARFUM POS — Sistem Kasir &amp; Inventaris Toko Parfum</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("parfum-pos-theme") ||
+          (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        document.documentElement.setAttribute("data-theme", t);
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+  <link rel="stylesheet" href="frontend/style.css">
+</head>
+<body>
+  <div id="toastContainer" class="toast-container position-fixed top-0 end-0 p-3" style="z-index:1100;"></div>
+  <div id="thermalPrintArea"></div>
+
+  <!-- ==================== 1. HALAMAN LOGIN & SETUP SUPABASE ==================== -->
+  <section id="authSection" class="auth-viewport">
+    <div class="auth-card">
+      <div class="text-center mb-4">
+        <div class="brand-mark">PP</div>
+        <h1 class="brand-serif h3 mt-2 mb-1">PARFUM POS</h1>
+        <p class="text-muted small mb-0">Sistem Kasir &amp; Manajemen Toko Parfum</p>
+      </div>
+
+      <!-- Panel Setup Supabase (tampil jika belum diisi di backend/supabaseClient.js atau localStorage) -->
+      <div id="supabaseSetupBox" class="alert alert-warning small mb-3" hidden>
+        <div class="fw-semibold mb-1"><i class="bi bi-database-gear me-1"></i> Hubungkan Database Supabase (Gratis)</div>
+        <p class="mb-2">Jalankan <code>backend/supabase_schema.sql</code> di SQL Editor Supabase Anda, lalu masukkan Project URL &amp; Anon Key di bawah:</p>
+        <div class="mb-2">
+          <input id="cfgUrlInput" type="url" class="form-control form-control-sm" placeholder="https://xxxx.supabase.co">
+        </div>
+        <div class="mb-2">
+          <input id="cfgKeyInput" type="text" class="form-control form-control-sm" placeholder="Supabase anon / publishable key">
+        </div>
+        <button id="btnSaveSupabaseCfg" type="button" class="btn btn-sm btn-pp-dark w-100">Simpan &amp; Muat Ulang</button>
+      </div>
+
+      <ul class="nav nav-pills nav-fill mb-3 bg-light p-1 rounded" id="authTabs">
+        <li class="nav-item">
+          <button class="nav-link active py-1 small fw-semibold" id="tabLoginBtn" type="button">Masuk</button>
+        </li>
+        <li class="nav-item">
+          <button class="nav-link py-1 small fw-semibold" id="tabRegBtn" type="button">Daftar Akun</button>
+        </li>
+      </ul>
+
+      <form id="loginForm">
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Email</label>
+          <input id="loginEmail" type="email" class="form-control" placeholder="nama@email.com" required>
+        </div>
+        <div class="mb-4">
+          <label class="form-label small fw-semibold">Kata Sandi</label>
+          <input id="loginPassword" type="password" class="form-control" placeholder="Masukkan kata sandi" required>
+        </div>
+        <button type="submit" class="btn btn-pp-dark w-100 py-2">
+          <i class="bi bi-box-arrow-in-right me-1"></i> Masuk ke Aplikasi
+        </button>
+      </form>
+
+      <form id="registerForm" hidden>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Nama Lengkap</label>
+          <input id="regFullName" type="text" class="form-control" placeholder="Nama lengkap" required>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Username</label>
+          <input id="regUsername" type="text" class="form-control" placeholder="username_unik" required>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Email</label>
+          <input id="regEmail" type="email" class="form-control" placeholder="nama@email.com" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Kata Sandi (min. 6 karakter)</label>
+          <input id="regPassword" type="password" class="form-control" minlength="6" placeholder="Minimal 6 karakter" required>
+        </div>
+        <button type="submit" class="btn btn-pp-gold w-100 py-2">Daftar Sekarang</button>
+        <div class="form-text text-center mt-2">Akun pertama otomatis menjadi SUPER_ADMIN.</div>
+      </form>
+
+      <div class="text-center mt-3">
+        <button id="btnToggleSetup" type="button" class="btn btn-link btn-sm text-muted text-decoration-none">
+          <i class="bi bi-gear me-1"></i> Pengaturan Koneksi Supabase
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 2. SHELL APLIKASI UTAMA ==================== -->
+  <div id="appShell" class="app-shell" hidden>
+    <div id="sidebarOverlay" class="sidebar-overlay"></div>
+
+    <aside id="appSidebar" class="app-sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-mark" style="width:32px;height:32px;font-size:13px;border-radius:8px;">PP</div>
+        <span class="brand-serif fs-5 fw-bold" style="color:#f5efe6;">PARFUM POS</span>
+      </div>
+
+      <div class="sidebar-nav-title">Operasional</div>
+      <button class="sidebar-link active" data-view="dashboard"><i class="bi bi-speedometer2"></i><span>Dashboard</span></button>
+      <button class="sidebar-link" data-view="pos"><i class="bi bi-shop"></i><span>Kasir (POS)</span></button>
+      <button class="sidebar-link" data-view="history"><i class="bi bi-receipt"></i><span>Riwayat Transaksi</span></button>
+
+      <div class="sidebar-nav-title">Katalog &amp; Inventaris</div>
+      <button class="sidebar-link" data-view="products"><i class="bi bi-droplet-half"></i><span>Produk Parfum</span></button>
+      <button class="sidebar-link" data-view="inventory"><i class="bi bi-boxes"></i><span>Stok &amp; Mutasi</span></button>
+      <button class="sidebar-link" data-view="purchases" data-role="ADMIN_UP"><i class="bi bi-truck"></i><span>Supplier &amp; Pembelian</span></button>
+      <button class="sidebar-link" data-view="customers"><i class="bi bi-people"></i><span>Pelanggan</span></button>
+
+      <div class="sidebar-nav-title" data-role="ADMIN_UP">Analisis &amp; Akses</div>
+      <button class="sidebar-link" data-view="reports" data-role="ADMIN_UP"><i class="bi bi-file-earmark-bar-graph"></i><span>Laporan &amp; Ekspor</span></button>
+      <button class="sidebar-link" data-view="users" data-role="OWNER_UP"><i class="bi bi-shield-lock"></i><span>Pengguna &amp; Cabang</span></button>
+    </aside>
+
+    <div class="app-main">
+      <header class="app-topbar">
+        <div class="d-flex align-items-center gap-2">
+          <button id="btnMobileMenu" class="btn btn-sm btn-outline-secondary d-lg-none" type="button">
+            <i class="bi bi-list fs-5"></i>
+          </button>
+          <span id="topbarStoreBadge" class="badge text-bg-light border fw-semibold px-3 py-2">
+            <i class="bi bi-shop me-1 text-warning"></i> <span id="activeStoreLabel">-</span>
+          </span>
+        </div>
+
+        <div class="d-flex align-items-center gap-2">
+          <select id="globalStoreFilter" class="form-select form-select-sm" style="width:auto;" hidden></select>
+
+          <button id="btnThemeToggle" class="btn btn-sm btn-outline-secondary" type="button" title="Ubah Tema">
+            <i class="bi bi-moon-stars"></i>
+          </button>
+
+          <div class="dropdown">
+            <button class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" type="button">
+              <i class="bi bi-person-circle me-1"></i>
+              <span id="topUserName">User</span>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end">
+              <li><h6 class="dropdown-header" id="topUserRole">-</h6></li>
+              <li><hr class="dropdown-divider"></li>
+              <li><button id="btnLogout" class="dropdown-item text-danger" type="button"><i class="bi bi-box-arrow-right me-1"></i>Keluar</button></li>
+            </ul>
+          </div>
+        </div>
+      </header>
+
+      <main class="app-content">
+        <!-- VIEW: DASHBOARD -->
+        <section id="view-dashboard" class="app-view">
+          <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+            <div>
+              <h4 class="fw-bold mb-0">Dashboard Bisnis</h4>
+              <small class="text-muted">Ringkasan penjualan, stok, dan estimasi keuntungan secara real-time</small>
+            </div>
+            <div class="d-flex gap-2">
+              <button class="btn btn-sm btn-pp-dark" id="btnQuickPos"><i class="bi bi-shop me-1"></i>Buka Kasir</button>
+              <button class="btn btn-sm btn-outline-secondary" id="btnRefreshDashboard"><i class="bi bi-arrow-clockwise"></i></button>
+            </div>
+          </div>
+
+          <div class="row g-3 mb-4">
+            <div class="col-12 col-sm-6 col-xl-4">
+              <div class="pp-stat-card">
+                <div class="pp-stat-icon"><i class="bi bi-cash-coin"></i></div>
+                <div>
+                  <div class="fs-5 fw-bold" id="kpiTodaySales">Rp 0</div>
+                  <div class="small text-muted">Penjualan Hari Ini (<span id="kpiTodayCount">0</span> transaksi)</div>
+                </div>
+              </div>
+            </div>
+            <div class="col-12 col-sm-6 col-xl-4">
+              <div class="pp-stat-card">
+                <div class="pp-stat-icon"><i class="bi bi-graph-up-arrow"></i></div>
+                <div>
+                  <div class="fs-5 fw-bold text-success" id="kpiTodayProfit">Rp 0</div>
+                  <div class="small text-muted">Estimasi Keuntungan Hari Ini</div>
+                </div>
+              </div>
+            </div>
+            <div class="col-12 col-sm-6 col-xl-4">
+              <div class="pp-stat-card">
+                <div class="pp-stat-icon"><i class="bi bi-trophy"></i></div>
+                <div>
+                  <div class="fs-5 fw-bold" id="kpiMonthProfit">Rp 0</div>
+                  <div class="small text-muted">Estimasi Keuntungan Bulan Ini</div>
+                </div>
+              </div>
+            </div>
+            <div class="col-12 col-sm-6 col-xl-4">
+              <div class="pp-stat-card">
+                <div class="pp-stat-icon"><i class="bi bi-droplet-half"></i></div>
+                <div>
+                  <div class="fs-5 fw-bold" id="kpiTotalProducts">0</div>
+                  <div class="small text-muted">Total Produk Parfum Aktif</div>
+                </div>
+              </div>
+            </div>
+            <div class="col-12 col-sm-6 col-xl-4">
+              <div class="pp-stat-card">
+                <div class="pp-stat-icon"><i class="bi bi-exclamation-triangle"></i></div>
+                <div>
+                  <div class="fs-5 fw-bold text-danger" id="kpiLowStock">0</div>
+                  <div class="small text-muted">Stok Hampir Habis</div>
+                </div>
+              </div>
+            </div>
+            <div class="col-12 col-sm-6 col-xl-4">
+              <div class="pp-stat-card">
+                <div class="pp-stat-icon"><i class="bi bi-box-seam"></i></div>
+                <div>
+                  <div class="fs-5 fw-bold" id="kpiInventoryValue">Rp 0</div>
+                  <div class="small text-muted">Nilai Modal Persediaan</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="row g-3 mb-4">
+            <div class="col-12 col-lg-7">
+              <div class="pp-card p-3 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <h6 class="fw-bold mb-0">Grafik Penjualan</h6>
+                  <div class="btn-group btn-group-sm">
+                    <button type="button" class="btn btn-outline-secondary active" id="btnChartDaily">Harian</button>
+                    <button type="button" class="btn btn-outline-secondary" id="btnChartMonthly">Bulanan</button>
+                  </div>
+                </div>
+                <div style="height:260px;"><canvas id="salesChartCanvas"></canvas></div>
+              </div>
+            </div>
+            <div class="col-12 col-lg-5">
+              <div class="pp-card p-3 h-100">
+                <h6 class="fw-bold mb-2">Produk Parfum Terlaris</h6>
+                <div style="height:260px;"><canvas id="topProductsCanvas"></canvas></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="pp-card p-3">
+            <h6 class="fw-bold mb-2"><i class="bi bi-exclamation-circle text-warning me-1"></i>Peringatan Stok Minimum</h6>
+            <div class="table-responsive">
+              <table class="table table-sm align-middle mb-0">
+                <thead><tr><th>SKU</th><th>Nama Parfum</th><th>Jenis / Ukuran</th><th class="text-end">Sisa Stok</th><th class="text-end">Min. Stok</th></tr></thead>
+                <tbody id="dashLowStockBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: KASIR (POS) -->
+        <section id="view-pos" class="app-view" hidden>
+          <div class="pos-layout">
+            <div>
+              <div class="pp-card p-3 mb-3">
+                <div class="row g-2 align-items-center">
+                  <div class="col-12 col-md-5">
+                    <div class="input-group input-group-sm">
+                      <span class="input-group-text"><i class="bi bi-search"></i></span>
+                      <input id="posSearchInput" type="text" class="form-control" placeholder="Cari nama, merek, SKU, atau scan barcode...">
+                      <button id="btnOpenScanner" class="btn btn-outline-secondary" type="button" title="Scan Barcode Kamera"><i class="bi bi-upc-scan"></i></button>
+                    </div>
+                  </div>
+                  <div class="col-6 col-md-4">
+                    <select id="posTypeFilter" class="form-select form-select-sm">
+                      <option value="">Semua Jenis</option>
+                      <option value="EDP">EDP</option>
+                      <option value="EDT">EDT</option>
+                      <option value="Extrait">Extrait</option>
+                      <option value="EDC">EDC</option>
+                      <option value="Body Mist">Body Mist</option>
+                    </select>
+                  </div>
+                  <div class="col-6 col-md-3">
+                    <select id="posKindFilter" class="form-select form-select-sm">
+                      <option value="">Original &amp; Refill</option>
+                      <option value="ORIGINAL">Original</option>
+                      <option value="REFILL">Refill</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+              <div id="posProductGrid" class="pos-product-grid"></div>
+            </div>
+
+            <div class="pp-card p-3 pos-cart-panel">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <h6 class="fw-bold mb-0"><i class="bi bi-bag-check me-1"></i>Keranjang Kasir</h6>
+                <button id="btnClearCart" class="btn btn-link btn-sm text-danger p-0" type="button">Kosongkan</button>
+              </div>
+              <div class="mb-2">
+                <select id="posCustomerSelect" class="form-select form-select-sm">
+                  <option value="">Pelanggan Umum (Walk-in)</option>
+                </select>
+              </div>
+              <div id="posCartItems" class="border-top border-bottom py-2 mb-2" style="max-height:270px;overflow-y:auto;"></div>
+
+              <div class="small mb-2">
+                <div class="d-flex justify-content-between mb-1"><span>Subtotal</span><strong id="posSubtotal">Rp 0</strong></div>
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <span>Diskon Nota (Rp)</span>
+                  <input id="posDiscountInput" type="number" min="0" value="0" class="form-control form-control-sm text-end" style="width:120px;">
+                </div>
+                <div class="d-flex justify-content-between fs-6 fw-bold border-top pt-2 mt-1">
+                  <span>Total Bayar</span><span id="posGrandTotal" style="color:var(--pp-gold);">Rp 0</span>
+                </div>
+              </div>
+
+              <div class="mb-2">
+                <label class="form-label small fw-semibold mb-1">Metode Pembayaran</label>
+                <div class="btn-group w-100 btn-group-sm" id="posPayMethodGroup">
+                  <button type="button" class="btn btn-dark active" data-method="CASH">Tunai</button>
+                  <button type="button" class="btn btn-outline-dark" data-method="TRANSFER">Transfer</button>
+                  <button type="button" class="btn btn-outline-dark" data-method="QRIS">QRIS</button>
+                </div>
+              </div>
+
+              <div class="mb-2">
+                <label class="form-label small fw-semibold mb-1">Uang Diterima (Rp)</label>
+                <input id="posPaidInput" type="number" min="0" value="0" class="form-control form-control-sm text-end fw-bold">
+                <div class="d-flex gap-1 mt-1 flex-wrap">
+                  <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 quick-cash" data-exact="1">Uang Pas</button>
+                  <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 quick-cash" data-add="50000">+50rb</button>
+                  <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 quick-cash" data-add="100000">+100rb</button>
+                </div>
+              </div>
+
+              <div class="d-flex justify-content-between small mb-3">
+                <span>Kembalian</span>
+                <strong id="posChangeAmount" class="text-success">Rp 0</strong>
+              </div>
+
+              <button id="btnCheckoutPos" type="button" class="btn btn-pp-gold w-100 py-2">
+                <i class="bi bi-check2-circle me-1"></i> Proses Pembayaran
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: RIWAYAT TRANSAKSI -->
+        <section id="view-history" class="app-view" hidden>
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h4 class="fw-bold mb-0">Riwayat Transaksi POS</h4>
+            <button id="btnRefreshHistory" class="btn btn-sm btn-outline-secondary" type="button"><i class="bi bi-arrow-clockwise"></i> Muat Ulang</button>
+          </div>
+          <div class="pp-card p-3">
+            <div class="table-responsive">
+              <table class="table table-hover table-sm align-middle mb-0">
+                <thead><tr><th>No. Struk</th><th>Tanggal</th><th>Kasir</th><th>Pelanggan</th><th>Metode</th><th>Status</th><th class="text-end">Total</th><th class="text-end">Aksi</th></tr></thead>
+                <tbody id="historyTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: PRODUK PARFUM -->
+        <section id="view-products" class="app-view" hidden>
+          <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+            <div>
+              <h4 class="fw-bold mb-0">Manajemen Produk Parfum</h4>
+              <small class="text-muted">Mendukung produk Original &amp; Refill dengan variasi ukuran ml dan foto produk</small>
+            </div>
+            <button id="btnAddProduct" class="btn btn-sm btn-pp-dark" data-role="ADMIN_UP" type="button">
+              <i class="bi bi-plus-lg me-1"></i> Tambah Parfum
+            </button>
+          </div>
+          <div class="pp-card p-3">
+            <div class="mb-2">
+              <input id="productSearchInput" type="text" class="form-control form-control-sm" placeholder="Filter nama parfum, merek, SKU, atau barcode..." style="max-width:340px;">
+            </div>
+            <div class="table-responsive">
+              <table class="table table-hover table-sm align-middle mb-0">
+                <thead><tr><th>Foto</th><th>SKU / Barcode</th><th>Parfum</th><th>Tipe &amp; Jenis</th><th>Ukuran</th><th class="text-end">Modal</th><th class="text-end">Jual</th><th class="text-end">Stok</th><th>Status</th><th class="text-end">Aksi</th></tr></thead>
+                <tbody id="productsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: STOK & MUTASI -->
+        <section id="view-inventory" class="app-view" hidden>
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h4 class="fw-bold mb-0">Manajemen Stok &amp; Riwayat Mutasi</h4>
+            <button id="btnOpenStockAdj" class="btn btn-sm btn-pp-dark" data-role="ADMIN_UP" type="button">
+              <i class="bi bi-sliders me-1"></i> Penyesuaian Stok
+            </button>
+          </div>
+          <div class="pp-card p-3">
+            <div class="table-responsive">
+              <table class="table table-hover table-sm align-middle mb-0">
+                <thead><tr><th>Waktu</th><th>Dokumen</th><th>Jenis</th><th>Produk</th><th class="text-end">Perubahan</th><th class="text-end">Saldo Akhir</th><th>Catatan</th></tr></thead>
+                <tbody id="ledgerTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: SUPPLIER & PEMBELIAN -->
+        <section id="view-purchases" class="app-view" hidden>
+          <div class="row g-3">
+            <div class="col-12 col-lg-5">
+              <div class="pp-card p-3">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <h6 class="fw-bold mb-0">Daftar Supplier</h6>
+                  <button id="btnAddVendor" class="btn btn-sm btn-pp-dark" type="button"><i class="bi bi-plus-lg"></i> Supplier</button>
+                </div>
+                <div class="table-responsive">
+                  <table class="table table-sm align-middle mb-0">
+                    <thead><tr><th>Supplier</th><th>Telepon</th><th class="text-end">Total Beli</th><th></th></tr></thead>
+                    <tbody id="vendorsTableBody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+            <div class="col-12 col-lg-7">
+              <div class="pp-card p-3">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <h6 class="fw-bold mb-0">Riwayat Pembelian Stok</h6>
+                  <button id="btnNewPurchase" class="btn btn-sm btn-pp-gold" type="button"><i class="bi bi-cart-plus me-1"></i>Catat Pembelian</button>
+                </div>
+                <div class="table-responsive">
+                  <table class="table table-sm align-middle mb-0">
+                    <thead><tr><th>No. PO</th><th>Tanggal</th><th>Supplier</th><th class="text-end">Total</th><th>Catatan</th></tr></thead>
+                    <tbody id="purchasesTableBody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: PELANGGAN -->
+        <section id="view-customers" class="app-view" hidden>
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h4 class="fw-bold mb-0">Manajemen Pelanggan</h4>
+            <button id="btnAddCustomer" class="btn btn-sm btn-pp-dark" type="button"><i class="bi bi-plus-lg me-1"></i>Tambah Pelanggan</button>
+          </div>
+          <div class="pp-card p-3">
+            <div class="table-responsive">
+              <table class="table table-hover table-sm align-middle mb-0">
+                <thead><tr><th>Nama</th><th>Telepon</th><th>Alamat</th><th>Status</th><th class="text-end">Aksi</th></tr></thead>
+                <tbody id="customersTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: LAPORAN & EKSPOR -->
+        <section id="view-reports" class="app-view" hidden>
+          <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+            <h4 class="fw-bold mb-0">Laporan &amp; Ekspor</h4>
+            <div class="d-flex flex-wrap gap-2 align-items-center">
+              <input id="repFromDate" type="date" class="form-control form-control-sm" style="width:auto;">
+              <span>s/d</span>
+              <input id="repToDate" type="date" class="form-control form-control-sm" style="width:auto;">
+              <button id="btnFilterReports" class="btn btn-sm btn-pp-dark" type="button">Terapkan</button>
+              <button id="btnExportExcel" class="btn btn-sm btn-success" type="button"><i class="bi bi-file-earmark-excel me-1"></i>Excel</button>
+              <button id="btnExportPdf" class="btn btn-sm btn-danger" type="button"><i class="bi bi-file-earmark-pdf me-1"></i>PDF</button>
+            </div>
+          </div>
+
+          <ul class="nav nav-tabs mb-3" id="reportTabs">
+            <li class="nav-item"><button class="nav-link active" data-rep="sales" type="button">Penjualan &amp; Laba</button></li>
+            <li class="nav-item"><button class="nav-link" data-rep="top" type="button">Produk Terlaris</button></li>
+            <li class="nav-item"><button class="nav-link" data-rep="stock" type="button">Persediaan (Stok)</button></li>
+            <li class="nav-item"><button class="nav-link" data-rep="purchase" type="button">Pembelian</button></li>
+          </ul>
+
+          <div class="pp-card p-3" id="reportPrintSection">
+            <div id="reportSummaryBar" class="mb-3 fw-semibold small"></div>
+            <div class="table-responsive">
+              <table class="table table-sm table-bordered align-middle mb-0">
+                <thead id="reportTableHead"></thead>
+                <tbody id="reportTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: PENGGUNA & CABANG -->
+        <section id="view-users" class="app-view" hidden>
+          <div class="row g-3">
+            <div class="col-12 col-lg-5">
+              <div class="pp-card p-3">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <h6 class="fw-bold mb-0">Daftar Cabang Toko</h6>
+                  <button id="btnAddStore" class="btn btn-sm btn-pp-dark" type="button"><i class="bi bi-plus-lg"></i> Cabang</button>
+                </div>
+                <div class="table-responsive">
+                  <table class="table table-sm align-middle mb-0">
+                    <thead><tr><th>Kode</th><th>Nama Cabang</th><th>Status</th></tr></thead>
+                    <tbody id="storesTableBody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+            <div class="col-12 col-lg-7">
+              <div class="pp-card p-3">
+                <h6 class="fw-bold mb-2">Manajemen Role &amp; Cabang Pengguna</h6>
+                <p class="text-muted small">Pengguna mendaftar melalui halaman Daftar Akun, kemudian Owner/Super Admin mengatur role (<code>SUPER_ADMIN</code>, <code>OWNER</code>, <code>ADMIN</code>, <code>KASIR</code>) dan cabang di sini.</p>
+                <div class="table-responsive">
+                  <table class="table table-sm align-middle mb-0">
+                    <thead><tr><th>Nama</th><th>Email</th><th>Role</th><th>Cabang</th><th>Status</th><th></th></tr></thead>
+                    <tbody id="usersTableBody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- ==================== MODALS ==================== -->
+  <!-- Modal Produk Parfum -->
+  <div class="modal fade" id="productModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+      <form class="modal-content" id="productForm">
+        <div class="modal-header"><h5 class="modal-title fw-bold">Form Produk Parfum</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body row g-3">
+          <input type="hidden" id="prodId">
+          <input type="hidden" id="prodExistingImg">
+          <div class="col-md-4"><label class="form-label small fw-semibold">SKU *</label><input id="prodSku" class="form-control form-control-sm" required></div>
+          <div class="col-md-4"><label class="form-label small fw-semibold">Barcode</label><input id="prodBarcode" class="form-control form-control-sm"></div>
+          <div class="col-md-4"><label class="form-label small fw-semibold">Tipe Produk *</label>
+            <select id="prodKind" class="form-select form-select-sm"><option value="ORIGINAL">ORIGINAL</option><option value="REFILL">REFILL</option></select>
+          </div>
+          <div class="col-md-6"><label class="form-label small fw-semibold">Nama Parfum *</label><input id="prodName" class="form-control form-control-sm" required></div>
+          <div class="col-md-3"><label class="form-label small fw-semibold">Merek</label><input id="prodBrand" class="form-control form-control-sm"></div>
+          <div class="col-md-3"><label class="form-label small fw-semibold">Kategori</label><input id="prodCategory" class="form-control form-control-sm" placeholder="Pria / Wanita / Unisex"></div>
+          <div class="col-md-4"><label class="form-label small fw-semibold">Jenis Parfum *</label>
+            <select id="prodType" class="form-select form-select-sm">
+              <option value="EDP">EDP</option><option value="EDT">EDT</option><option value="Extrait">Extrait</option><option value="EDC">EDC</option><option value="Body Mist">Body Mist</option><option value="Lainnya">Lainnya</option>
+            </select>
+          </div>
+          <div class="col-md-4"><label class="form-label small fw-semibold">Preset Ukuran</label>
+            <select id="prodSizePreset" class="form-select form-select-sm">
+              <option value="10">10 ml</option><option value="15">15 ml</option><option value="30" selected>30 ml</option><option value="50">50 ml</option><option value="100">100 ml</option><option value="custom">Custom (isi manual)</option>
+            </select>
+          </div>
+          <div class="col-md-4"><label class="form-label small fw-semibold">Ukuran (ml) *</label><input id="prodSizeMl" type="number" step="0.01" min="1" value="30" class="form-control form-control-sm" required></div>
+          <div class="col-md-3"><label class="form-label small fw-semibold">Harga Modal (Rp) *</label><input id="prodBuyPrice" type="number" min="0" value="0" class="form-control form-control-sm" required></div>
+          <div class="col-md-3"><label class="form-label small fw-semibold">Harga Jual (Rp) *</label><input id="prodSellPrice" type="number" min="0" value="0" class="form-control form-control-sm" required></div>
+          <div class="col-md-3"><label class="form-label small fw-semibold">Stok Awal</label><input id="prodStock" type="number" step="0.001" min="0" value="0" class="form-control form-control-sm"></div>
+          <div class="col-md-3"><label class="form-label small fw-semibold">Stok Minimum</label><input id="prodMinStock" type="number" step="0.001" min="0" value="5" class="form-control form-control-sm"></div>
+          <div class="col-md-6"><label class="form-label small fw-semibold">Foto Produk (JPG/PNG/WebP)</label><input id="prodPhotoFile" type="file" accept="image/*" class="form-control form-control-sm"></div>
+          <div class="col-md-6 d-flex align-items-end">
+            <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="prodActive" checked><label class="form-check-label small" for="prodActive">Produk Aktif</label></div>
+          </div>
+          <div class="col-12"><label class="form-label small fw-semibold">Deskripsi</label><textarea id="prodDesc" rows="2" class="form-control form-control-sm"></textarea></div>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Batal</button><button type="submit" class="btn btn-sm btn-pp-dark">Simpan Produk</button></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Penyesuaian Stok -->
+  <div class="modal fade" id="stockAdjModal" tabindex="-1">
+    <div class="modal-dialog">
+      <form class="modal-content" id="stockAdjForm">
+        <div class="modal-header"><h5 class="modal-title fw-bold">Penyesuaian Stok</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+          <div class="mb-2"><label class="form-label small fw-semibold">Produk</label><select id="adjItemSelect" class="form-select form-select-sm" required></select></div>
+          <div class="mb-2"><label class="form-label small fw-semibold">Perubahan Qty (+ tambah, - kurang)</label><input id="adjQtyChange" type="number" step="0.001" class="form-control form-control-sm" required></div>
+          <div class="mb-2"><label class="form-label small fw-semibold">Alasan / Catatan</label><input id="adjNotes" class="form-control form-control-sm" placeholder="Opname / Botol pecah / Koreksi" required></div>
+        </div>
+        <div class="modal-footer"><button type="submit" class="btn btn-sm btn-pp-dark">Simpan Penyesuaian</button></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Supplier -->
+  <div class="modal fade" id="vendorModal" tabindex="-1">
+    <div class="modal-dialog">
+      <form class="modal-content" id="vendorForm">
+        <div class="modal-header"><h5 class="modal-title fw-bold">Form Supplier</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+          <input type="hidden" id="vendorId">
+          <div class="mb-2"><label class="form-label small fw-semibold">Nama Supplier *</label><input id="vendorName" class="form-control form-control-sm" required></div>
+          <div class="mb-2"><label class="form-label small fw-semibold">Telepon</label><input id="vendorPhone" class="form-control form-control-sm"></div>
+          <div class="mb-2"><label class="form-label small fw-semibold">Alamat</label><textarea id="vendorAddress" rows="2" class="form-control form-control-sm"></textarea></div>
+        </div>
+        <div class="modal-footer"><button type="submit" class="btn btn-sm btn-pp-dark">Simpan</button></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Pembelian -->
+  <div class="modal fade" id="purchaseModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+      <form class="modal-content" id="purchaseForm">
+        <div class="modal-header"><h5 class="modal-title fw-bold">Catat Pembelian Barang dari Supplier</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+          <div class="row g-2 mb-3">
+            <div class="col-md-5"><label class="form-label small fw-semibold">Supplier *</label><select id="poVendorSelect" class="form-select form-select-sm" required></select></div>
+            <div class="col-md-3"><label class="form-label small fw-semibold">Tanggal *</label><input id="poDate" type="date" class="form-control form-control-sm" required></div>
+            <div class="col-md-4"><label class="form-label small fw-semibold">Catatan</label><input id="poNotes" class="form-control form-control-sm"></div>
+          </div>
+          <div class="row g-2 mb-2 align-items-end">
+            <div class="col-md-5"><label class="form-label small fw-semibold">Pilih Produk</label><select id="poItemSelect" class="form-select form-select-sm"></select></div>
+            <div class="col-md-2"><label class="form-label small fw-semibold">Qty</label><input id="poItemQty" type="number" step="0.001" min="0.001" value="1" class="form-control form-control-sm"></div>
+            <div class="col-md-3"><label class="form-label small fw-semibold">Harga Modal / Unit</label><input id="poItemCost" type="number" min="0" value="0" class="form-control form-control-sm"></div>
+            <div class="col-md-2"><button id="btnAddPoLine" type="button" class="btn btn-sm btn-outline-dark w-100">+ Baris</button></div>
+          </div>
+          <table class="table table-sm mb-0">
+            <thead><tr><th>Produk</th><th class="text-end">Qty</th><th class="text-end">Modal</th><th class="text-end">Subtotal</th><th></th></tr></thead>
+            <tbody id="poLinesBody"></tbody>
+          </table>
+        </div>
+        <div class="modal-footer"><button type="submit" class="btn btn-sm btn-pp-gold">Simpan Pembelian &amp; Tambah Stok</button></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Pelanggan -->
+  <div class="modal fade" id="customerModal" tabindex="-1">
+    <div class="modal-dialog">
+      <form class="modal-content" id="customerForm">
+        <div class="modal-header"><h5 class="modal-title fw-bold">Form Pelanggan</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+          <input type="hidden" id="custId">
+          <div class="mb-2"><label class="form-label small fw-semibold">Nama Pelanggan *</label><input id="custName" class="form-control form-control-sm" required></div>
+          <div class="mb-2"><label class="form-label small fw-semibold">Telepon</label><input id="custPhone" class="form-control form-control-sm"></div>
+          <div class="mb-2"><label class="form-label small fw-semibold">Alamat</label><textarea id="custAddress" rows="2" class="form-control form-control-sm"></textarea></div>
+        </div>
+        <div class="modal-footer"><button type="submit" class="btn btn-sm btn-pp-dark">Simpan</button></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Cabang -->
+  <div class="modal fade" id="storeModal" tabindex="-1">
+    <div class="modal-dialog">
+      <form class="modal-content" id="storeForm">
+        <div class="modal-header"><h5 class="modal-title fw-bold">Tambah Cabang</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+          <div class="mb-2"><label class="form-label small fw-semibold">Kode Cabang *</label><input id="storeCode" class="form-control form-control-sm" placeholder="CAB02" required></div>
+          <div class="mb-2"><label class="form-label small fw-semibold">Nama Cabang *</label><input id="storeName" class="form-control form-control-sm" required></div>
+          <div class="mb-2"><label class="form-label small fw-semibold">Telepon</label><input id="storePhone" class="form-control form-control-sm"></div>
+          <div class="mb-2"><label class="form-label small fw-semibold">Alamat</label><textarea id="storeAddress" rows="2" class="form-control form-control-sm"></textarea></div>
+        </div>
+        <div class="modal-footer"><button type="submit" class="btn btn-sm btn-pp-dark">Simpan Cabang</button></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Struk Thermal -->
+  <div class="modal fade" id="receiptModal" tabindex="-1">
+    <div class="modal-dialog modal-sm">
+      <div class="modal-content">
+        <div class="modal-header"><h6 class="modal-title fw-bold">Cetak Struk Thermal</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+          <div id="receiptPreviewContent" class="small" style="font-family:monospace;"></div>
+        </div>
+        <div class="modal-footer justify-content-between">
+          <button id="btnPrint58" type="button" class="btn btn-sm btn-pp-dark">Cetak 58mm</button>
+          <button id="btnPrint80" type="button" class="btn btn-sm btn-pp-gold">Cetak 80mm</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Barcode Scanner -->
+  <div class="modal fade" id="scannerModal" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header"><h6 class="modal-title fw-bold">Scan Barcode Produk</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body"><div id="qrReaderBox" style="width:100%;"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script type="module" src="frontend/app.js"></script>
+</body>
+</html>
