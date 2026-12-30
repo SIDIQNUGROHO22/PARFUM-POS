@@ -1,0 +1,40 @@
+<%- include('../partials/layout-top') %>
+
+<div class="bc-page-header">
+  <div class="bc-breadcrumb"><a href="/dashboard">Home</a><span> / Pelanggan</span></div>
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <h1 class="bc-page-title mb-0"><i class="bi bi-people"></i><span><%= pageTitle %></span></h1>
+    <a href="/customers/new" class="btn btn-sm bc-btn-primary"><i class="bi bi-plus-lg me-1"></i>Tambah Pelanggan</a>
+  </div>
+</div>
+
+<div class="p-4">
+  <div class="bc-card">
+    <div class="bc-card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead><tr><th>Kode</th><th>Nama</th><th>Telepon</th><th>Alamat</th><th>Cabang</th><th>Status</th><th class="text-end">Aksi</th></tr></thead>
+          <tbody>
+            <% if (customers.length === 0) { %>
+              <tr><td colspan="7" class="text-center text-muted py-4">Belum ada data pelanggan.</td></tr>
+            <% } else { %>
+              <% customers.forEach(function(c) { %>
+                <tr>
+                  <td class="fw-semibold"><%= c.code %></td>
+                  <td class="fw-semibold"><%= c.name %></td>
+                  <td><%= c.phone || '-' %></td>
+                  <td class="small text-muted"><%= c.address || '-' %></td>
+                  <td><%= c.store ? c.store.name : '-' %></td>
+                  <td><span class="badge <%= c.isActive ? 'bg-success' : 'bg-secondary' %>"><%= c.isActive ? 'Aktif' : 'Nonaktif' %></span></td>
+                  <td class="text-end"><a href="/customers/<%= c.id.toString() %>/edit" class="btn btn-sm btn-outline-dark py-0">Edit</a></td>
+                </tr>
+              <% }); %>
+            <% } %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<%- include('../partials/layout-bottom') %>

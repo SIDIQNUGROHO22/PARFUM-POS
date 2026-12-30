@@ -1,0 +1,62 @@
+<%- include('../partials/layout-top') %>
+
+<div class="bc-page-header">
+  <div class="bc-breadcrumb"><a href="/dashboard">Home</a> / <a href="/vendors">Supplier</a><span> / Detail</span></div>
+  <h1 class="bc-page-title mb-0"><i class="bi bi-truck"></i><span><%= pageTitle %></span></h1>
+</div>
+
+<% const fmtRp = (v) => 'Rp ' + Number(v || 0).toLocaleString('id-ID'); %>
+
+<div class="p-4">
+  <div class="row g-3 mb-4">
+    <div class="col-md-7">
+      <div class="bc-card p-3 h-100">
+        <h6 class="fw-bold mb-2">Informasi Supplier</h6>
+        <div class="small">
+          <div><strong>Kode:</strong> <%= vendor.code %></div>
+          <div><strong>Telepon:</strong> <%= vendor.phone || '-' %></div>
+          <div><strong>Email:</strong> <%= vendor.email || '-' %></div>
+          <div><strong>Alamat:</strong> <%= vendor.address || '-' %></div>
+          <div><strong>Cabang:</strong> <%= vendor.store ? vendor.store.name : '-' %></div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-5">
+      <div class="bc-stat-card h-100">
+        <div class="bc-stat-icon green"><i class="bi bi-cash-stack"></i></div>
+        <div>
+          <div class="bc-stat-value"><%= fmtRp(totalPurchase) %></div>
+          <div class="bc-stat-label">Total Pembelian (Posted / Lunas)</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="bc-card">
+    <div class="bc-card-header"><span><i class="bi bi-clock-history me-2"></i>Riwayat Pembelian Terbaru</span></div>
+    <div class="bc-card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover table-sm align-middle mb-0">
+          <thead><tr><th>No. Faktur</th><th>Tanggal</th><th>Status</th><th class="text-end">Total</th><th class="text-end">Dibayar</th></tr></thead>
+          <tbody>
+            <% if (!vendor.purchaseInvoices || vendor.purchaseInvoices.length === 0) { %>
+              <tr><td colspan="5" class="text-center text-muted py-4">Belum ada riwayat pembelian dari supplier ini.</td></tr>
+            <% } else { %>
+              <% vendor.purchaseInvoices.forEach(function(pi) { %>
+                <tr>
+                  <td class="fw-semibold"><%= pi.invoiceNo %></td>
+                  <td><%= new Date(pi.invoiceDate).toLocaleDateString('id-ID') %></td>
+                  <td><span class="badge bg-dark"><%= pi.status %></span></td>
+                  <td class="text-end fw-semibold"><%= fmtRp(pi.totalAmount) %></td>
+                  <td class="text-end"><%= fmtRp(pi.paidAmount) %></td>
+                </tr>
+              <% }); %>
+            <% } %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<%- include('../partials/layout-bottom') %>

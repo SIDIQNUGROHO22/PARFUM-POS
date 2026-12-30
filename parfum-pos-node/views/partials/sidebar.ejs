@@ -1,0 +1,55 @@
+<aside class="bc-sidebar" id="bcSidebar">
+  <nav>
+    <div class="bc-sidebar-brand">
+      <div class="bc-sidebar-brand-icon">PP</div>
+      <span class="bc-sidebar-text"><%= appName %></span>
+      <button type="button" class="bc-sidebar-close" id="sidebarClose" title="Tutup">
+        <i class="bi bi-x-lg"></i>
+      </button>
+    </div>
+
+    <div class="bc-sidebar-group">
+      <div class="bc-sidebar-group-title">Utama</div>
+      <a href="/dashboard" class="bc-sidebar-link <%= currentPath.startsWith('/dashboard') ? 'active' : '' %>">
+        <i class="bi bi-speedometer2"></i>
+        <span class="bc-sidebar-text">Dashboard</span>
+      </a>
+    </div>
+
+    <div class="bc-sidebar-group">
+      <div class="bc-sidebar-group-title">Katalog &amp; Inventaris</div>
+      <a href="/products" class="bc-sidebar-link <%= currentPath.startsWith('/products') ? 'active' : '' %>">
+        <i class="bi bi-droplet-half"></i>
+        <span class="bc-sidebar-text">Produk Parfum</span>
+      </a>
+      <a href="/catalog/brands" class="bc-sidebar-link <%= currentPath.startsWith('/catalog') ? 'active' : '' %>">
+        <i class="bi bi-tags"></i>
+        <span class="bc-sidebar-text">Merek &amp; Kategori</span>
+      </a>
+      <a href="/inventory" class="bc-sidebar-link <%= currentPath.startsWith('/inventory') ? 'active' : '' %>">
+        <i class="bi bi-boxes"></i>
+        <span class="bc-sidebar-text">Stok &amp; Mutasi</span>
+      </a>
+    </div>
+
+    <div class="bc-sidebar-group">
+      <div class="bc-sidebar-group-title">Relasi Bisnis</div>
+      <a href="/vendors" class="bc-sidebar-link <%= currentPath.startsWith('/vendors') ? 'active' : '' %>">
+        <i class="bi bi-truck"></i>
+        <span class="bc-sidebar-text">Supplier</span>
+      </a>
+      <a href="/customers" class="bc-sidebar-link <%= currentPath.startsWith('/customers') ? 'active' : '' %>">
+        <i class="bi bi-people"></i>
+        <span class="bc-sidebar-text">Pelanggan</span>
+      </a>
+    </div>
+
+    <div class="bc-sidebar-group">
+      <div class="bc-sidebar-group-title">Cabang &amp; Akun</div>
+      <div class="px-3 py-2 small text-white-50 bc-sidebar-text">
+        <div><i class="bi bi-shop me-1"></i> <%= currentUser ? currentUser.storeName : '-' %></div>
+        <div class="mt-1"><i class="bi bi-shield-check me-1"></i> <%= currentUser ? currentUser.role : '-' %></div>
+      </div>
+    </div>
+  </nav>
+</aside>

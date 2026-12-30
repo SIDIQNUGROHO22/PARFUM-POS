@@ -1,0 +1,37 @@
+<header class="bc-topbar">
+  <button class="bc-topbar-btn" id="sidebarToggle" title="Menu">
+    <i class="bi bi-list" style="font-size:20px;"></i>
+  </button>
+
+  <div class="bc-company-badge d-none d-md-flex">
+    <i class="bi bi-shop"></i>
+    <span><%= currentUser ? currentUser.storeName : '' %></span>
+  </div>
+
+  <div class="bc-topbar-right">
+    <button class="bc-topbar-btn" id="themeToggle" title="Ubah Tema">
+      <i class="bi bi-moon-stars" id="themeIcon"></i>
+    </button>
+
+    <% if (currentUser) { %>
+      <div class="dropdown">
+        <button class="bc-topbar-btn d-flex align-items-center gap-2" data-bs-toggle="dropdown" style="width:auto;padding:0 10px;">
+          <i class="bi bi-person-circle"></i>
+          <span class="d-none d-md-inline small fw-semibold"><%= currentUser.fullName %></span>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end">
+          <li><h6 class="dropdown-header"><%= currentUser.username %> (<%= currentUser.role %>)</h6></li>
+          <li><hr class="dropdown-divider"></li>
+          <li>
+            <form method="POST" action="/logout" class="m-0">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button type="submit" class="dropdown-item text-danger">
+                <i class="bi bi-box-arrow-right me-1"></i> Keluar
+              </button>
+            </form>
+          </li>
+        </ul>
+      </div>
+    <% } %>
+  </div>
+</header>

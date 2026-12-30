@@ -1,0 +1,65 @@
+<%- include('../partials/layout-top') %>
+
+<div class="bc-page-header">
+  <div class="bc-breadcrumb"><a href="/dashboard">Home</a> / <a href="/customers">Pelanggan</a><span> / Form</span></div>
+  <h1 class="bc-page-title mb-0"><i class="bi bi-people"></i><span><%= pageTitle %></span></h1>
+</div>
+
+<div class="p-4">
+  <div class="bc-card" style="max-width:640px;">
+    <div class="bc-card-body p-4">
+      <form method="POST" action="/customers/save">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <% if (customer) { %><input type="hidden" name="id" value="<%= customer.id.toString() %>"><% } %>
+
+        <div class="row g-3">
+          <% if (isPrivileged && !customer) { %>
+            <div class="col-12">
+              <label class="form-label small fw-semibold">Cabang *</label>
+              <select name="storeId" class="form-select form-select-sm" required>
+                <% stores.forEach(function(s) { %>
+                  <option value="<%= s.id.toString() %>"><%= s.code %> - <%= s.name %></option>
+                <% }); %>
+              </select>
+            </div>
+          <% } %>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Kode *</label>
+            <input type="text" name="code" value="<%= customer ? customer.code : '' %>" class="form-control form-control-sm" placeholder="CST-001" required>
+          </div>
+          <div class="col-md-8">
+            <label class="form-label small fw-semibold">Nama Pelanggan *</label>
+            <input type="text" name="name" value="<%= customer ? customer.name : '' %>" class="form-control form-control-sm" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Telepon</label>
+            <input type="text" name="phone" value="<%= customer && customer.phone ? customer.phone : '' %>" class="form-control form-control-sm">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Email</label>
+            <input type="email" name="email" value="<%= customer && customer.email ? customer.email : '' %>" class="form-control form-control-sm">
+          </div>
+          <div class="col-12">
+            <label class="form-label small fw-semibold">Alamat</label>
+            <textarea name="address" rows="2" class="form-control form-control-sm"><%= customer && customer.address ? customer.address : '' %></textarea>
+          </div>
+          <% if (customer) { %>
+            <div class="col-12">
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="cActive" name="isActive" <%= customer.isActive ? 'checked' : '' %>>
+                <label class="form-check-label small" for="cActive">Pelanggan Aktif</label>
+              </div>
+            </div>
+          <% } %>
+        </div>
+
+        <div class="mt-4 d-flex gap-2">
+          <button type="submit" class="btn btn-sm bc-btn-primary px-4">Simpan</button>
+          <a href="/customers" class="btn btn-sm btn-outline-secondary">Batal</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<%- include('../partials/layout-bottom') %>

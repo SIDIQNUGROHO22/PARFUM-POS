@@ -74,10 +74,26 @@ function resolveAccessibleStoreId(user, requestedStoreId) {
   return userStoreId;
 }
 
+async function resolveStoreIdForWrite(user, requestedStoreId, prisma) {
+  const storeId = resolveAccessibleStoreId(user, requestedStoreId || null);
+  if (storeId) return storeId;
+  const firstStore = await prisma.store.findFirst({
+    where: { isActive: true },
+    orderBy: { id: 'asc' },
+  });
+  if (!firstStore) {
+    const err = new Error('Belum ada cabang aktif pada sistem.');
+    err.status = 400;
+    throw err;
+  }
+  return firstStore.id;
+}
+
 module.exports = {
   attachLocals,
   requireAuth,
   requireGuest,
   requireRole,
   resolveAccessibleStoreId,
+  resolveStoreIdForWrite,
 };

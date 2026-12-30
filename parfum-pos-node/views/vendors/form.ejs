@@ -1,0 +1,65 @@
+<%- include('../partials/layout-top') %>
+
+<div class="bc-page-header">
+  <div class="bc-breadcrumb"><a href="/dashboard">Home</a> / <a href="/vendors">Supplier</a><span> / Form</span></div>
+  <h1 class="bc-page-title mb-0"><i class="bi bi-truck"></i><span><%= pageTitle %></span></h1>
+</div>
+
+<div class="p-4">
+  <div class="bc-card" style="max-width:640px;">
+    <div class="bc-card-body p-4">
+      <form method="POST" action="/vendors/save">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <% if (vendor) { %><input type="hidden" name="id" value="<%= vendor.id.toString() %>"><% } %>
+
+        <div class="row g-3">
+          <% if (isPrivileged && !vendor) { %>
+            <div class="col-12">
+              <label class="form-label small fw-semibold">Cabang *</label>
+              <select name="storeId" class="form-select form-select-sm" required>
+                <% stores.forEach(function(s) { %>
+                  <option value="<%= s.id.toString() %>"><%= s.code %> - <%= s.name %></option>
+                <% }); %>
+              </select>
+            </div>
+          <% } %>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Kode Supplier *</label>
+            <input type="text" name="code" value="<%= vendor ? vendor.code : '' %>" class="form-control form-control-sm" placeholder="SUP-001" required>
+          </div>
+          <div class="col-md-8">
+            <label class="form-label small fw-semibold">Nama Supplier *</label>
+            <input type="text" name="name" value="<%= vendor ? vendor.name : '' %>" class="form-control form-control-sm" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Telepon</label>
+            <input type="text" name="phone" value="<%= vendor && vendor.phone ? vendor.phone : '' %>" class="form-control form-control-sm">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Email</label>
+            <input type="email" name="email" value="<%= vendor && vendor.email ? vendor.email : '' %>" class="form-control form-control-sm">
+          </div>
+          <div class="col-12">
+            <label class="form-label small fw-semibold">Alamat</label>
+            <textarea name="address" rows="2" class="form-control form-control-sm"><%= vendor && vendor.address ? vendor.address : '' %></textarea>
+          </div>
+          <% if (vendor) { %>
+            <div class="col-12">
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="vActive" name="isActive" <%= vendor.isActive ? 'checked' : '' %>>
+                <label class="form-check-label small" for="vActive">Supplier Aktif</label>
+              </div>
+            </div>
+          <% } %>
+        </div>
+
+        <div class="mt-4 d-flex gap-2">
+          <button type="submit" class="btn btn-sm bc-btn-primary px-4">Simpan</button>
+          <a href="/vendors" class="btn btn-sm btn-outline-secondary">Batal</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<%- include('../partials/layout-bottom') %>

@@ -5,12 +5,17 @@ const cookieParser = require('cookie-parser');
 const env = require('./config/env');
 const { checkDatabaseConnection } = require('./config/prisma');
 const { sessionMiddleware } = require('./config/session');
-const { csrfProtection } = require('./middleware/csrf');
+const { attachCsrfToken, verifyCsrfToken } = require('./middleware/csrf');
 const { attachLocals } = require('./middleware/auth');
 const { notFoundHandler, errorHandler } = require('./middleware/errorHandler');
 
 const authRoutes = require('./modules/auth/auth.routes');
 const reportingRoutes = require('./modules/reporting/reporting.routes');
+const catalogRoutes = require('./modules/catalog/catalog.routes');
+const productRoutes = require('./modules/product/product.routes');
+const vendorRoutes = require('./modules/vendor/vendor.routes');
+const customerRoutes = require('./modules/customer/customer.routes');
+const inventoryRoutes = require('./modules/inventory/inventory.routes');
 
 const app = express();
 
@@ -45,10 +50,16 @@ app.get('/health', async (req, res) => {
   }
 });
 
-// Session, CSRF & Locals untuk seluruh halaman web
+// Session, attach CSRF token & locals untuk seluruh halaman web
 app.use(sessionMiddleware);
-app.use(csrfProtection);
+app.use(attachCsrfToken);
 app.use(attachLocals);
+
+// Route product menangani multipart upload + verifyCsrfToken setelah multer
+app.use(productRoutes);
+
+// Route lainnya diverifikasi CSRF secara global sebelum masuk controller
+app.use(verifyCsrfToken);
 
 app.get('/', (req, res) => {
   if (req.session && req.session.user) {
@@ -59,6 +70,10 @@ app.get('/', (req, res) => {
 
 app.use(authRoutes);
 app.use(reportingRoutes);
+app.use(catalogRoutes);
+app.use(vendorRoutes);
+app.use(customerRoutes);
+app.use(inventoryRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

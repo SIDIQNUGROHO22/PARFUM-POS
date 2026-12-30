@@ -1,0 +1,153 @@
+<%- include('../partials/layout-top') %>
+
+<div class="bc-page-header">
+  <div class="bc-breadcrumb">
+    <a href="/dashboard">Home</a> / <a href="/products">Produk Parfum</a>
+    <span> / <%= item ? 'Edit' : 'Tambah' %></span>
+  </div>
+  <h1 class="bc-page-title mb-0"><i class="bi bi-droplet-half"></i><span><%= pageTitle %></span></h1>
+</div>
+
+<div class="p-4">
+  <div class="bc-card" style="max-width:920px;">
+    <div class="bc-card-body p-4">
+      <form method="POST" action="/products/save" enctype="multipart/form-data">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <% if (item) { %><input type="hidden" name="id" value="<%= item.id.toString() %>"><% } %>
+
+        <div class="row g-3">
+          <% if (isPrivileged) { %>
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold">Cabang Harga &amp; Stok *</label>
+              <select name="storeId" class="form-select form-select-sm" required>
+                <% stores.forEach(function(s) { %>
+                  <option value="<%= s.id.toString() %>" <%= defaultStoreId === s.id.toString() ? 'selected' : '' %>>
+                    <%= s.code %> - <%= s.name %>
+                  </option>
+                <% }); %>
+              </select>
+            </div>
+          <% } else { %>
+            <input type="hidden" name="storeId" value="<%= defaultStoreId %>">
+          <% } %>
+
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Kode / SKU *</label>
+            <input type="text" name="code" value="<%= item ? item.code : '' %>" class="form-control form-control-sm" placeholder="PRF-001" required>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Barcode</label>
+            <input type="text" name="barcode" value="<%= item && item.barcode ? item.barcode : '' %>" class="form-control form-control-sm" placeholder="899...">
+          </div>
+
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Nama Parfum *</label>
+            <input type="text" name="name" value="<%= item ? item.name : '' %>" class="form-control form-control-sm" required>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold">Merek</label>
+            <select name="brandId" class="form-select form-select-sm">
+              <option value="">-- Pilih Merek --</option>
+              <% brands.forEach(function(b) { %>
+                <option value="<%= b.id.toString() %>" <%= item && item.brandId === b.id ? 'selected' : '' %>><%= b.name %></option>
+              <% }); %>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold">Kategori</label>
+            <select name="categoryId" class="form-select form-select-sm">
+              <option value="">-- Pilih Kategori --</option>
+              <% categories.forEach(function(c) { %>
+                <option value="<%= c.id.toString() %>" <%= item && item.categoryId === c.id ? 'selected' : '' %>><%= c.name %></option>
+              <% }); %>
+            </select>
+          </div>
+
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold">Tipe Produk *</label>
+            <select name="productKind" class="form-select form-select-sm">
+              <% productKinds.forEach(function(k) { %>
+                <option value="<%= k %>" <%= item && item.productKind === k ? 'selected' : '' %>><%= k %></option>
+              <% }); %>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold">Jenis Parfum *</label>
+            <select name="perfumeType" class="form-select form-select-sm">
+              <% perfumeTypes.forEach(function(t) { %>
+                <option value="<%= t %>" <%= item && item.perfumeType === t ? 'selected' : '' %>><%= t %></option>
+              <% }); %>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold">Preset Ukuran</label>
+            <select id="sizePresetSelect" class="form-select form-select-sm">
+              <% const curSize = item ? Number(item.sizeMl) : 30; %>
+              <option value="10" <%= curSize === 10 ? 'selected' : '' %>>10 ml</option>
+              <option value="15" <%= curSize === 15 ? 'selected' : '' %>>15 ml</option>
+              <option value="30" <%= curSize === 30 ? 'selected' : '' %>>30 ml</option>
+              <option value="50" <%= curSize === 50 ? 'selected' : '' %>>50 ml</option>
+              <option value="100" <%= curSize === 100 ? 'selected' : '' %>>100 ml</option>
+              <option value="custom" <%= ![10,15,30,50,100].includes(curSize) ? 'selected' : '' %>>Custom</option>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold">Ukuran (ml) *</label>
+            <input id="sizeMlInput" type="number" step="0.01" min="0.1" name="sizeMl" value="<%= curSize %>" class="form-control form-control-sm" required>
+          </div>
+
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold">Harga Modal (Rp) *</label>
+            <input type="number" min="0" step="1" name="buyPrice" value="<%= storePrice ? Number(storePrice.buyPrice) : 0 %>" class="form-control form-control-sm" required>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold">Harga Jual (Rp) *</label>
+            <input type="number" min="0" step="1" name="sellPrice" value="<%= storePrice ? Number(storePrice.sellPrice) : 0 %>" class="form-control form-control-sm" required>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold"><%= item ? 'Stok Saat Ini (ubah via Penyesuaian)' : 'Stok Awal' %></label>
+            <input type="number" min="0" step="0.001" name="initialStock" value="<%= storePrice ? Number(storePrice.stockQtyMl) : 0 %>" class="form-control form-control-sm" <%= item ? 'readonly' : '' %>>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold">Stok Minimum</label>
+            <input type="number" min="0" step="0.001" name="minStock" value="<%= storePrice ? Number(storePrice.minStockMl || 0) : 5 %>" class="form-control form-control-sm">
+          </div>
+
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Foto Produk (JPG / PNG / WebP, maks 5 MB)</label>
+            <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" class="form-control form-control-sm">
+            <% if (item && item.imagePath) { %>
+              <div class="mt-2"><img src="<%= item.imagePath %>" alt="Foto produk" style="height:64px;border-radius:6px;"></div>
+            <% } %>
+          </div>
+          <div class="col-md-6 d-flex align-items-center">
+            <div class="form-check form-switch mt-3">
+              <input class="form-check-input" type="checkbox" id="prodActive" name="isActive" <%= !item || item.isActive ? 'checked' : '' %>>
+              <label class="form-check-label small fw-semibold" for="prodActive">Status Produk Aktif</label>
+            </div>
+          </div>
+
+          <div class="col-12">
+            <label class="form-label small fw-semibold">Deskripsi Aroma / Catatan</label>
+            <textarea name="description" rows="2" class="form-control form-control-sm"><%= item && item.description ? item.description : '' %></textarea>
+          </div>
+        </div>
+
+        <div class="mt-4 d-flex gap-2">
+          <button type="submit" class="btn btn-sm bc-btn-primary px-4">Simpan Produk</button>
+          <a href="/products" class="btn btn-sm btn-outline-secondary">Batal</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+  document.getElementById('sizePresetSelect')?.addEventListener('change', function (e) {
+    if (e.target.value !== 'custom') {
+      document.getElementById('sizeMlInput').value = e.target.value;
+    }
+  });
+</script>
+
+<%- include('../partials/layout-bottom') %>

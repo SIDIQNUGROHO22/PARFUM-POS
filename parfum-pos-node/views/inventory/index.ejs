@@ -1,0 +1,155 @@
+<%- include('../partials/layout-top') %>
+
+<div class="bc-page-header">
+  <div class="bc-breadcrumb"><a href="/dashboard">Home</a><span> / Stok &amp; Mutasi</span></div>
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <h1 class="bc-page-title mb-0"><i class="bi bi-boxes"></i><span><%= pageTitle %></span></h1>
+    <% if (isPrivileged) { %>
+      <form method="GET" action="/inventory" class="d-inline-flex gap-2">
+        <select name="storeId" class="form-select form-select-sm" onchange="this.form.submit()">
+          <option value="">Semua Cabang</option>
+          <% stores.forEach(function(s) { %>
+            <option value="<%= s.id.toString() %>" <%= selectedStoreId === s.id.toString() ? 'selected' : '' %>><%= s.code %> - <%= s.name %></option>
+          <% }); %>
+        </select>
+      </form>
+    <% } %>
+  </div>
+</div>
+
+<div class="p-4">
+  <div class="row g-4 mb-4">
+    <!-- NOTIFIKASI STOK MINIMUM -->
+    <div class="col-12 col-lg-6">
+      <div class="bc-card h-100">
+        <div class="bc-card-header">
+          <span><i class="bi bi-exclamation-triangle text-warning me-2"></i>Peringatan Stok Minimum (<%= lowStockItems.length %>)</span>
+        </div>
+        <div class="bc-card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0">
+              <thead><tr><th>SKU</th><th>Parfum</th><th>Cabang</th><th class="text-end">Stok</th><th class="text-end">Min</th></tr></thead>
+              <tbody>
+                <% if (lowStockItems.length === 0) { %>
+                  <tr><td colspan="5" class="text-center text-muted py-3">Seluruh stok produk aman.</td></tr>
+                <% } else { %>
+                  <% lowStockItems.forEach(function(ls) { %>
+                    <tr>
+                      <td class="fw-semibold"><%= ls.code %></td>
+                      <td><%= ls.name %> (<%= ls.perfume_type %> <%= Number(ls.size_ml) %>ml)</td>
+                      <td class="small"><%= ls.store_name %></td>
+                      <td class="text-end text-danger fw-bold"><%= Number(ls.stock_qty_ml) %></td>
+                      <td class="text-end"><%= Number(ls.min_stock_ml || 0) %></td>
+                    </tr>
+                  <% }); %>
+                <% } %>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- FORM PENYESUAIAN STOK -->
+    <% if (isAdminUp) { %>
+      <div class="col-12 col-lg-6">
+        <div class="bc-card h-100">
+          <div class="bc-card-header"><span><i class="bi bi-sliders me-2"></i>Penyesuaian Stok (Opname / Rusak)</span></div>
+          <div class="bc-card-body p-3">
+            <form method="POST" action="/inventory/adjust" class="row g-2">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <div class="col-12">
+                <label class="form-label small fw-semibold mb-1">Produk &amp; Cabang *</label>
+                <select name="itemId" id="adjItemSelect" class="form-select form-select-sm" required>
+                  <% storePrices.forEach(function(sp) { %>
+                    <option value="<%= sp.itemId.toString() %>" data-store="<%= sp.storeId.toString() %>">
+                      [<%= sp.store.code %>] <%= sp.item.code %> - <%= sp.item.name %> (Stok: <%= Number(sp.stockQtyMl) %>)
+                    </option>
+                  <% }); %>
+                </select>
+                <input type="hidden" name="storeId" id="adjStoreId" value="<%= storePrices[0] ? storePrices[0].storeId.toString() : '' %>">
+              </div>
+              <div class="col-md-5">
+                <label class="form-label small fw-semibold mb-1">Alasan *</label>
+                <select name="reason" class="form-select form-select-sm">
+                  <option value="OPNAME">Stock Opname</option>
+                  <option value="DAMAGE">Rusak / Pecah</option>
+                  <option value="LOSS">Hilang</option>
+                  <option value="FOUND">Ditemukan</option>
+                  <option value="OTHER">Lainnya</option>
+                </select>
+              </div>
+              <div class="col-md-7">
+                <label class="form-label small fw-semibold mb-1">Selisih Qty (+ tambah / - kurang) *</label>
+                <input type="number" step="0.001" name="qtyDelta" class="form-control form-control-sm" placeholder="Contoh: 10 atau -2" required>
+              </div>
+              <div class="col-12">
+                <label class="form-label small fw-semibold mb-1">Catatan</label>
+                <input type="text" name="notes" class="form-control form-control-sm" placeholder="Keterangan penyesuaian...">
+              </div>
+              <div class="col-12 mt-2">
+                <button type="submit" class="btn btn-sm bc-btn-primary">Posting Penyesuaian Stok</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    <% } %>
+  </div>
+
+  <!-- RIWAYAT MUTASI STOK (ITEM LEDGER) -->
+  <div class="bc-card">
+    <div class="bc-card-header"><span><i class="bi bi-clock-history me-2"></i>Riwayat Keluar Masuk Stok (Item Ledger)</span></div>
+    <div class="bc-card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover table-sm align-middle mb-0">
+          <thead>
+            <tr>
+              <th>Tanggal</th>
+              <th>Dokumen</th>
+              <th>Tipe</th>
+              <th>Cabang</th>
+              <th>Produk</th>
+              <th class="text-end">Perubahan</th>
+              <th class="text-end">Saldo Akhir</th>
+              <th>Keterangan</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% if (ledgers.length === 0) { %>
+              <tr><td colspan="8" class="text-center text-muted py-4">Belum ada riwayat mutasi stok.</td></tr>
+            <% } else { %>
+              <% ledgers.forEach(function(l) {
+                const delta = Number(l.qtyMl || 0);
+              %>
+                <tr>
+                  <td><%= new Date(l.transactionDate).toLocaleDateString('id-ID') %></td>
+                  <td class="fw-semibold"><%= l.documentNo %></td>
+                  <td><span class="badge bg-dark"><%= l.documentType %></span></td>
+                  <td class="small"><%= l.store ? l.store.code : '-' %></td>
+                  <td><%= l.item ? l.item.name : '-' %></td>
+                  <td class="text-end fw-bold <%= delta >= 0 ? 'text-success' : 'text-danger' %>">
+                    <%= delta > 0 ? '+' : '' %><%= delta %>
+                  </td>
+                  <td class="text-end fw-semibold"><%= Number(l.balanceQtyMl || 0) %></td>
+                  <td class="small text-muted"><%= l.description || '-' %></td>
+                </tr>
+              <% }); %>
+            <% } %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const adjSelect = document.getElementById('adjItemSelect');
+  const adjStore = document.getElementById('adjStoreId');
+  adjSelect?.addEventListener('change', function () {
+    const opt = adjSelect.options[adjSelect.selectedIndex];
+    if (opt && adjStore) adjStore.value = opt.getAttribute('data-store') || '';
+  });
+</script>
+
+<%- include('../partials/layout-bottom') %>

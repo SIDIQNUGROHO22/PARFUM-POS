@@ -2,30 +2,29 @@ const crypto = require('crypto');
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
-function ensureCsrfToken(req) {
+function attachCsrfToken(req, res, next) {
   if (!req.session) {
-    throw new Error('Session middleware harus dijalankan sebelum CSRF middleware');
+    return next(new Error('Session middleware harus dijalankan sebelum CSRF middleware'));
   }
   if (!req.session.csrfToken) {
     req.session.csrfToken = crypto.randomBytes(32).toString('hex');
   }
-  return req.session.csrfToken;
+  res.locals.csrfToken = req.session.csrfToken;
+  return next();
 }
 
-function csrfProtection(req, res, next) {
-  const token = ensureCsrfToken(req);
-  res.locals.csrfToken = token;
-
+function verifyCsrfToken(req, res, next) {
   if (SAFE_METHODS.has(req.method)) {
     return next();
   }
 
+  const token = req.session && req.session.csrfToken;
   const submitted =
     (req.body && req.body._csrf) ||
     req.get('x-csrf-token') ||
     req.get('x-xsrf-token');
 
-  if (!submitted || typeof submitted !== 'string') {
+  if (!token || !submitted || typeof submitted !== 'string') {
     return res.status(403).render('error', {
       title: 'Akses Ditolak (403)',
       status: 403,
@@ -50,6 +49,15 @@ function csrfProtection(req, res, next) {
   return next();
 }
 
+function csrfProtection(req, res, next) {
+  attachCsrfToken(req, res, (err) => {
+    if (err) return next(err);
+    return verifyCsrfToken(req, res, next);
+  });
+}
+
 module.exports = {
+  attachCsrfToken,
+  verifyCsrfToken,
   csrfProtection,
 };
