@@ -818,9 +818,7 @@ function bindEvents() {
     b.addEventListener("click", () => {
       state.payMethod = b.dataset.method;
       document.querySelectorAll("#posPayMethodGroup [data-method]").forEach((x) => {
-        x.classList.toggle("btn-dark", x === b);
         x.classList.toggle("active", x === b);
-        x.classList.toggle("btn-outline-dark", x !== b);
       });
     });
   });

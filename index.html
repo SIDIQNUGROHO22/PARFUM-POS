@@ -8,8 +8,7 @@
   <script>
     (function () {
       try {
-        var t = localStorage.getItem("parfum-pos-theme") ||
-          (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        var t = localStorage.getItem("parfum-pos-theme") || "light";
         document.documentElement.setAttribute("data-theme", t);
       } catch (e) {}
     })();
@@ -140,8 +139,8 @@
           <button id="btnMobileMenu" class="btn btn-sm btn-outline-secondary d-lg-none" type="button">
             <i class="bi bi-list fs-5"></i>
           </button>
-          <span id="topbarStoreBadge" class="badge text-bg-light border fw-semibold px-3 py-2">
-            <i class="bi bi-shop me-1 text-warning"></i> <span id="activeStoreLabel">-</span>
+          <span id="topbarStoreBadge" class="pp-branch-pill">
+            <i class="bi bi-shop"></i> <span id="activeStoreLabel">-</span>
           </span>
         </div>
 
@@ -192,7 +191,7 @@
             </div>
             <div class="col-12 col-sm-6 col-xl-4">
               <div class="pp-stat-card">
-                <div class="pp-stat-icon"><i class="bi bi-graph-up-arrow"></i></div>
+                <div class="pp-stat-icon is-green"><i class="bi bi-graph-up-arrow"></i></div>
                 <div>
                   <div class="fs-5 fw-bold text-success" id="kpiTodayProfit">Rp 0</div>
                   <div class="small text-muted">Estimasi Keuntungan Hari Ini</div>
@@ -210,7 +209,7 @@
             </div>
             <div class="col-12 col-sm-6 col-xl-4">
               <div class="pp-stat-card">
-                <div class="pp-stat-icon"><i class="bi bi-droplet-half"></i></div>
+                <div class="pp-stat-icon is-dark"><i class="bi bi-droplet-half"></i></div>
                 <div>
                   <div class="fs-5 fw-bold" id="kpiTotalProducts">0</div>
                   <div class="small text-muted">Total Produk Parfum Aktif</div>
@@ -219,7 +218,7 @@
             </div>
             <div class="col-12 col-sm-6 col-xl-4">
               <div class="pp-stat-card">
-                <div class="pp-stat-icon"><i class="bi bi-exclamation-triangle"></i></div>
+                <div class="pp-stat-icon is-amber"><i class="bi bi-exclamation-triangle"></i></div>
                 <div>
                   <div class="fs-5 fw-bold text-danger" id="kpiLowStock">0</div>
                   <div class="small text-muted">Stok Hampir Habis</div>
@@ -228,7 +227,7 @@
             </div>
             <div class="col-12 col-sm-6 col-xl-4">
               <div class="pp-stat-card">
-                <div class="pp-stat-icon"><i class="bi bi-box-seam"></i></div>
+                <div class="pp-stat-icon is-dark"><i class="bi bi-box-seam"></i></div>
                 <div>
                   <div class="fs-5 fw-bold" id="kpiInventoryValue">Rp 0</div>
                   <div class="small text-muted">Nilai Modal Persediaan</div>
@@ -332,9 +331,9 @@
               <div class="mb-2">
                 <label class="form-label small fw-semibold mb-1">Metode Pembayaran</label>
                 <div class="btn-group w-100 btn-group-sm" id="posPayMethodGroup">
-                  <button type="button" class="btn btn-dark active" data-method="CASH">Tunai</button>
-                  <button type="button" class="btn btn-outline-dark" data-method="TRANSFER">Transfer</button>
-                  <button type="button" class="btn btn-outline-dark" data-method="QRIS">QRIS</button>
+                  <button type="button" class="btn btn-pp-outline active" data-method="CASH">Tunai</button>
+                  <button type="button" class="btn btn-pp-outline" data-method="TRANSFER">Transfer</button>
+                  <button type="button" class="btn btn-pp-outline" data-method="QRIS">QRIS</button>
                 </div>
               </div>
 
@@ -624,7 +623,7 @@
             <div class="col-md-5"><label class="form-label small fw-semibold">Pilih Produk</label><select id="poItemSelect" class="form-select form-select-sm"></select></div>
             <div class="col-md-2"><label class="form-label small fw-semibold">Qty</label><input id="poItemQty" type="number" step="0.001" min="0.001" value="1" class="form-control form-control-sm"></div>
             <div class="col-md-3"><label class="form-label small fw-semibold">Harga Modal / Unit</label><input id="poItemCost" type="number" min="0" value="0" class="form-control form-control-sm"></div>
-            <div class="col-md-2"><button id="btnAddPoLine" type="button" class="btn btn-sm btn-outline-dark w-100">+ Baris</button></div>
+            <div class="col-md-2"><button id="btnAddPoLine" type="button" class="btn btn-sm btn-pp-outline w-100">+ Baris</button></div>
           </div>
           <table class="table table-sm mb-0">
             <thead><tr><th>Produk</th><th class="text-end">Qty</th><th class="text-end">Modal</th><th class="text-end">Subtotal</th><th></th></tr></thead>
